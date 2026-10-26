@@ -11,6 +11,7 @@ describe('cleanRunRequest', () => {
     key: 'E min',
     cover: 'C:\\Users\\me\\Desktop\\rich amiri_.jpg',
     bsFile: 'mp3',
+    collabs: ['welcomeCarson'],
   }
 
   it('lets a well-formed request through', () => {
@@ -33,6 +34,10 @@ describe('cleanRunRequest', () => {
       { ...good, bpm: 20 },
       { ...good, key: 5 },
       { ...good, bsFile: 'flac' },
+      { ...good, collabs: 'welcomeCarson' },
+      { ...good, collabs: ['welcomeCarson', ''] },
+      { ...good, collabs: [42] },
+      { ...good, collabs: Array(11).fill('sky') },
     ]) {
       expect(cleanRunRequest(bad)).toBeNull()
     }

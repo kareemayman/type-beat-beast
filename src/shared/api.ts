@@ -16,6 +16,14 @@ export interface RunRequest {
   key: string // as the beat details show it ("C# min"); BeatStars needs major or minor
   cover: string // the cover image, BeatStars' artwork
   bsFile: 'mp3' | 'wav' // BeatStars' tagged file: the tagged MP3, or none, so BeatStars tags the preview itself
+  collabs: string[] // the collaborators as the file name has them, for BeatStars' collabs section
+}
+
+// A collaborator on BeatStars: the name the app searched for, and what BeatStars showed for the account it picked,
+// or null when it couldn't pick one, so the user adds them by hand.
+export interface Collab {
+  name: string
+  picked: string | null
 }
 
 // The steps the main process does: both renders, the stems, BeatStars (filling in, then publishing once the user
@@ -27,7 +35,8 @@ export type Done = { ok: true } | { ok: false; error: string }
 
 // Whether the app's own Chrome profile is logged in to BeatStars, or why that couldn't be checked.
 export type BeatStarsSession = { ok: true; loggedIn: boolean } | { ok: false; error: string }
-export type StepResult = { ok: true; log: string[] } | { ok: false; error: string }
+// A step's answer: lines for the step log (and, from BeatStars, the collaborators it picked), or why it failed.
+export type StepResult = { ok: true; log: string[]; collabs?: Collab[] } | { ok: false; error: string }
 
 // The contract between the React app and the preload: everything React is allowed to use is listed here.
 export interface Api {

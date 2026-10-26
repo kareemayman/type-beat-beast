@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from
 import { ChevronUp, Plus } from 'lucide-react'
 import type { MascotKind } from '../../components/Mascot'
 import { beatFromProject, guessTag, tagTrack, type Beat } from '../../lib/beat'
-import { type LogContext, type Pipeline as PipelineState } from '../../lib/pipeline'
+import { STEPS, type LogContext, type Pipeline as PipelineState } from '../../lib/pipeline'
 import { qualityLabel, useSettings, type Settings } from '../../lib/settings'
 import { useToast } from '../../lib/toasts'
 import BeatCard from './BeatCard'
@@ -113,6 +113,7 @@ export default function NewBeat({ beat, setBeat, pipeline, onRun, onNewBeat, onS
         {phase === 'needs' ? (
           <Review
             beat={beat}
+            collabs={steps[STEPS.findIndex((step) => step.id === 'bs')].collabs}
             freeDownload={settings.freeDownload}
             onPublish={onPublish}
             onOpenBrowser={async () => {

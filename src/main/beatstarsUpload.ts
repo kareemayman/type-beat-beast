@@ -2,6 +2,7 @@
 // in CLAUDE.md), then publishes it once the user has OK'd it. Each step is its own function; fillInTrack and
 // completeTrack run them in order. Runs on a page of the app's own Chrome profile (browser.ts).
 import type { Locator, Page } from 'playwright-core'
+import type { Collab } from '../shared/api'
 
 const STUDIO = 'https://studio.beatstars.com'
 const UPLOAD_TIMEOUT = 10 * 60_000 // a big stems archive on a slow connection
@@ -15,6 +16,7 @@ export interface TrackUpload {
   tagged: string | null // null: no tagged file of the user's own, so BeatStars tags the preview itself
   stems: string | null
   freeDownload: boolean
+  collabs: string[] // names to search for in the collabs section, as the file name has them
 }
 
 // What a fill-in knows about its draft so far, noted as it goes, so a failed one carries on with the same draft
@@ -22,6 +24,8 @@ export interface TrackUpload {
 export interface Draft {
   url?: string // the draft's address, once BeatStars has made it
   oldArtwork?: string | null // what the artwork showed before the cover went in, for waitForUploads
+  collabs?: Collab[] // once the collaborators were tried (only once per draft: a retry keeps the user's fixes)
+  collabSnapshot?: string // the collabs section as HTML after the app tried them, to check its picks against
 }
 
 export type FileSlot = 'untagged' | 'tagged' | 'stems'
@@ -51,6 +55,12 @@ export async function completeTrack(page: Page, upload: TrackUpload, draft: Draf
   if (draft.oldArtwork === undefined || (await artworkPicture(page)) === draft.oldArtwork) draft.oldArtwork = await setArtwork(page, upload.cover)
   await setFreeDownload(page, upload.freeDownload)
   progress(upload.freeDownload ? 'Free download on, non-commercial use only' : 'Free download off')
+  if (upload.collabs.length && !draft.collabs) {
+    const { collabs, snapshot } = await addCollaborators(page, upload.collabs)
+    draft.collabs = collabs
+    draft.collabSnapshot = snapshot
+    for (const { name, picked } of collabs) progress(picked ? `Collab ${name}: picked "${picked}"` : `Collab ${name}: left for you to add by hand`)
+  }
   const files: [FileSlot, string | null][] = [['untagged', upload.untagged], ['tagged', upload.tagged], ['stems', upload.stems]]
   for (const [slot, file] of files) if (file && (await slotState(page, slot)) === 'empty') await attach(page, slot, file)
   progress('Waiting for BeatStars to take the files and the artwork')
@@ -120,6 +130,76 @@ export async function setFreeDownload(page: Page, on: boolean): Promise<void> {
   if ((await commercial.getAttribute('aria-checked')) === 'true') await commercial.click()
   if ((await commercial.getAttribute('aria-checked')) !== 'false') throw new Error("BeatStars didn't switch off commercial use for the free download.")
 }
+
+// The collaborators, the way the user adds them (CLAUDE.md, "Naming system"): "Add collaborator", the name typed
+// into the new row's search at a typing pace, then the first result. BeatStars splits the shares and sets the role
+// to Producer by itself. At the first surprise (no search box, no account in the results) it stops and leaves that
+// one and the rest to the user, rather than clicking around in their account. Answers with what it picked and a
+// snapshot of the section as it left it (kept while this is new, to check the picks against and fix the script from).
+export async function addCollaborators(page: Page, names: string[]): Promise<{ collabs: Collab[]; snapshot: string }> {
+  const collabs: Collab[] = names.map((name) => ({ name, picked: null }))
+  for (const collab of collabs) {
+    collab.picked = await addCollaborator(page, collab.name).catch(() => null)
+    if (!collab.picked) break
+  }
+  return { collabs, snapshot: await collabSnapshot(page) }
+}
+
+// One collaborator row (seen in the user's first collab run, 2026-10-23): an "Artist" search box, and under it
+// BeatStars' results, one button per account (`bs-user-search button.button-user-selection`) with its name and
+// "@ username". Answers with the account it picked, like "WelcomeCarson (@welcomecarson)".
+async function addCollaborator(page: Page, name: string): Promise<string | null> {
+  const section = page.locator('studio-track-form-collaborators-wrapper')
+  const rows = section.locator('studio-track-form-collaborators-item-row')
+  const before = await rows.count()
+  await section.getByRole('button', { name: 'Add collaborator' }).click()
+  const row = rows.nth(before)
+  const search = row.getByRole('textbox', { name: 'Artist' })
+  if (!(await appears(search, 10_000))) return null
+  await search.click()
+  await search.pressSequentially(name, { delay: 120 })
+  await page.waitForTimeout(1500) // the results catch up with the typing
+  const first = row.locator('bs-user-search button.button-user-selection').first()
+  if (!(await appears(first, 15_000))) return null
+  // Only ever an account: never an offer to invite someone by email, or a "no results" line.
+  if (/invite|e-?mail|no results|not found/i.test(await first.innerText())) return null
+  const account = await resultAccount(first)
+  if (!account) return null
+  await first.click()
+  // It took once the row shows the account: its picture instead of the empty placeholder, or its name in the box.
+  const picture = row.locator('.wrapper-input-avatar img')
+  for (let tries = 0; tries < 10; tries++) {
+    await page.waitForTimeout(500)
+    const src = (await picture.getAttribute('src').catch(() => null)) ?? ''
+    if (!src.includes('default-avatar') || (await search.inputValue()).toLowerCase() === account.name.toLowerCase()) return account.label
+  }
+  return null
+}
+
+// The account a result button stands for: its name, and the "@ username" line under it.
+export async function resultAccount(result: Locator): Promise<{ name: string; label: string } | null> {
+  const name = clean(await result.locator('.user-name').innerText())
+  const lines = (await result.locator('.user-display-name .sub-title').allInnerTexts()).map(clean)
+  const handle = lines.find((line) => line.startsWith('@'))?.replace(/^@\s*/, '@')
+  return name ? { name, label: handle ? `${name} (${handle})` : name } : null
+}
+
+// The collaborators section and any open dropdown as HTML, so the script can be checked and fixed without another
+// look at the user's account.
+async function collabSnapshot(page: Page): Promise<string> {
+  const html = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => element.outerHTML)
+      .catch(() => '')
+  return `${await html('studio-track-form-collaborators-wrapper')}\n\n<!-- the dropdown layer -->\n${await html('.cdk-overlay-container')}\n`
+}
+
+const appears = (locator: Locator, timeout: number) => locator.waitFor({ timeout }).then(
+  () => true,
+  () => false,
+)
 
 // A file into its slot: "Add" in that slot's section, then the file.
 export async function attach(page: Page, slot: FileSlot, file: string): Promise<void> {
@@ -192,3 +272,4 @@ async function chooseFile(page: Page, file: string): Promise<void> {
 const form = (page: Page): Locator => page.locator('studio-track-form-metadata-wrapper')
 const artworkPicture = (page: Page) => page.locator('studio-track-form-artwork-upload img').first().getAttribute('src')
 export const firstLine = (error: unknown) => (error instanceof Error ? error.message : String(error)).split('\n')[0]
+const clean = (text: string) => text.trim().replace(/\s+/g, ' ')

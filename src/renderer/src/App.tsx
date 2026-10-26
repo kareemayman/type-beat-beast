@@ -107,6 +107,7 @@ export default function App() {
       key: beat.key,
       cover: beat.cover?.path ?? '', // beatStarsProblem made sure there is one
       bsFile: beat.bsFile,
+      collabs: beat.collabs,
     })
     if (DEMO) toast('info', 'Renders and BeatStars are for real: BeatStars waits for your OK before publishing. YouTube is still a demo.')
   }

@@ -31,6 +31,14 @@ const OTHER_NAME: Record<string, string> = {
   F_FLAT_MINOR: 'E_MINOR',
 }
 
+// Whether what BeatStars shows for a picked collaborator has their name from the file in it, comparing only letters
+// and digits, whatever the case ("welcomeCarson" is in "Welcome_Carson · Producer"). A typo in the file name
+// ("wecomeCarson") doesn't match, so the review asks the user to check that one.
+export function collabMatches(name: string, picked: string): boolean {
+  const letters = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return letters(name) !== '' && letters(picked).includes(letters(name))
+}
+
 // The key as BeatStars' Key list names it ("D#" minor → D_SHARP_MINOR). Null without major or minor: BeatStars
 // needs one, so the user has to say which.
 export function beatStarsKey({ tonic, mode }: BeatKey): string | null {

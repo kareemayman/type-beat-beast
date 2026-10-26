@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { AudioWaveform, CalendarClock, Clapperboard, Music2, Package, Sparkles, Store, type LucideIcon } from 'lucide-react'
-import type { Done, RealStep, RunRequest, StepResult } from '../../../shared/api'
+import type { Collab, Done, RealStep, RunRequest, StepResult } from '../../../shared/api'
 
 // The renders, the stems, BeatStars and tidying up are real: the main process does them (src/main/run.ts). YouTube
 // is still simulated with made-up timings until Phase 4; DEMO marks the places that say so.
@@ -18,6 +18,7 @@ export interface StepState {
   log?: string[] // what a real step did, from the main process
   error?: string // why a real step failed
   approved?: boolean // BeatStars: the user OK'd the draft, so the step is publishing it
+  collabs?: Collab[] // BeatStars: the accounts it picked as collaborators, for the review
 }
 
 export interface LogContext {
@@ -90,7 +91,7 @@ export function currentStep(steps: StepState[]): number {
 
 type Action =
   | { type: 'run' | 'tick' | 'approve' | 'retry' | 'reset'; now: number; stems: boolean }
-  | { type: 'finish'; index: number; log: string[]; now: number; stems: boolean }
+  | { type: 'finish'; index: number; log: string[]; collabs?: Collab[]; now: number; stems: boolean }
   | { type: 'fail'; index: number; error: string }
 
 // "Pack stems" shows as skipped ahead of time when stems are off.
@@ -121,7 +122,7 @@ function reducer(steps: StepState[], action: Action): StepState[] {
     const seconds = (action.now - (step.startedAt ?? action.now)) / 1000
     // BeatStars, filled in: it waits for the user's OK before anything goes public.
     if (STEPS[action.index].id === 'bs' && !step.approved) {
-      next[action.index] = { ...step, status: 'needs', progress: 100, seconds, log: action.log }
+      next[action.index] = { ...step, status: 'needs', progress: 100, seconds, log: action.log, collabs: action.collabs }
       return next
     }
     // Publishing adds its lines to the fill-in's.
@@ -212,7 +213,7 @@ export function usePipeline({ stems, paused }: { stems: boolean; paused: boolean
       const result: StepResult = await window.api.runStep(runId.current, realStep)
       if (asOf !== generation.current) return
       if (result.ok && realStep === 'tidy') runId.current = null // the run is over in the main process
-      dispatch(result.ok ? { type: 'finish', index, log: result.log, now: Date.now(), stems: runRequest.stems } : { type: 'fail', index, error: result.error })
+      dispatch(result.ok ? { type: 'finish', index, log: result.log, collabs: result.collabs, now: Date.now(), stems: runRequest.stems } : { type: 'fail', index, error: result.error })
     })()
   }, [startKey, index, realStep])
 

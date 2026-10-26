@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { beatStarsKey, beatStarsTitle } from './beatstars'
+import { beatStarsKey, beatStarsTitle, collabMatches } from './beatstars'
 
 // BeatStars' Key list, read from the track form on 2026-10-20 (leaving out NONE).
 const ON_BEATSTARS = [
@@ -27,6 +27,20 @@ describe('beatStarsTitle', () => {
     expect(beatStarsTitle('x'.repeat(30))).toHaveLength(60)
     expect(beatStarsTitle('x'.repeat(31))).toBeNull()
     expect(beatStarsTitle('  ')).toBeNull()
+  })
+})
+
+describe('collabMatches', () => {
+  it('matches when the picked account has the name in it, whatever the case or symbols', () => {
+    expect(collabMatches('welcomeCarson', 'welcomecarson')).toBe(true)
+    expect(collabMatches('welcomeCarson', 'Welcome_Carson · Producer 50%')).toBe(true)
+    expect(collabMatches('sky', 'prodbysky')).toBe(true)
+  })
+
+  it("doesn't match a typo or another account, so the review asks for a look", () => {
+    expect(collabMatches('wecomeCarson', 'welcomecarson')).toBe(false)
+    expect(collabMatches('prodcozee', 'whereiscozee')).toBe(false)
+    expect(collabMatches('  ', 'anyone')).toBe(false)
   })
 })
 
