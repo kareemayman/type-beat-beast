@@ -6,10 +6,10 @@ import { copyFile, mkdtemp, rename, rm, unlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import type { Done, RealStep, RunRequest, RunStart, StepResult } from '../shared/api'
-import { beatStarsKey, beatStarsTitle } from '../shared/beatstars'
+import { beatStarsKey, beatStarsTitle, collabAccountFor } from '../shared/beatstars'
 import { parseKey } from '../shared/parseBeatName'
 import type { MixerTrack } from '../shared/project'
-import { DEFAULT_SETTINGS } from '../shared/settings'
+import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
 import { beatFiles, createBeatFolder, type BeatFiles } from './beatFolder'
 import { completeTrack, fillInTrack, firstLine, openDraft, publishTrack, type Draft, type TrackUpload } from './beatstarsUpload'
 import { openUploadBrowser, type UploadBrowser } from './browser'
@@ -177,7 +177,7 @@ const STEPS: Record<RealStep, (run: Run) => Promise<string[]>> = {
   // BeatStars: a new track filled in, in the app's Chrome profile, then left open as a draft for the user's OK (the
   // review). Run again (Retry), it carries on with the same draft, keeping what the user fixed by hand in Chrome.
   async bs(run) {
-    const upload = trackUpload(run, ((await loadSettings()) ?? DEFAULT_SETTINGS).freeDownload)
+    const upload = trackUpload(run, (await loadSettings()) ?? DEFAULT_SETTINGS)
     const bs = (run.bs ??= { browser: null, draft: {} })
     const draft = bs.draft.url // set when an earlier try got as far as making the draft
     const browser = await beatStarsWindow(bs)
@@ -236,8 +236,9 @@ async function beatStarsWindow(bs: NonNullable<Run['bs']>): Promise<UploadBrowse
   return bs.browser
 }
 
-// What BeatStars gets: the beat folder's files and the beat details, with the title and key as BeatStars wants them.
-function trackUpload(run: Run, freeDownload: boolean): TrackUpload {
+// What BeatStars gets: the beat folder's files and the beat details, with the title and key as BeatStars wants them,
+// and each collab's BeatStars username when Settings → Collabs remembers one for that spelling.
+function trackUpload(run: Run, settings: Settings): TrackUpload {
   const { beatName, bpm, key, cover, bsFile, stems } = run.request
   const title = beatStarsTitle(beatName)
   if (!title) throw new Error(`"${beatName}" makes a title over BeatStars' 60 characters. Shorten the beat name, then run it again.`)
@@ -252,8 +253,8 @@ function trackUpload(run: Run, freeDownload: boolean): TrackUpload {
     untagged: run.files.wav,
     tagged: bsFile === 'mp3' ? run.files.taggedMp3 : null,
     stems: stems ? (run.archive ?? run.files.stems) : null,
-    freeDownload,
-    collabs: run.request.collabs,
+    freeDownload: settings.freeDownload,
+    collabs: run.request.collabs.map((name) => ({ name, account: collabAccountFor(name, settings.collabAccounts) })),
   }
 }
 

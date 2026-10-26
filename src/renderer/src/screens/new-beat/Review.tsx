@@ -24,7 +24,8 @@ const FLAG_TEXT: Record<Exclude<Flag, 'matched'>, string> = { check: 'Check', by
 export default function Review({ beat, collabs, freeDownload, onPublish, onOpenBrowser, onStop }: ReviewProps) {
   const collabRows = beat.collabs.map((name, i) => {
     const picked = collabs?.[i]?.picked
-    const flag: Flag = !picked ? 'byHand' : collabMatches(name, picked) ? 'matched' : 'check'
+    // A remembered account (Settings → Collabs) was picked by its exact username, so it's the right one.
+    const flag: Flag = !picked ? 'byHand' : collabs?.[i]?.remembered || collabMatches(name, picked) ? 'matched' : 'check'
     return { label: 'Collab', value: picked ? `${name} → ${picked}` : name, flag }
   })
   const rows: { label: string; value: string; flag: Flag }[] = [
@@ -48,7 +49,7 @@ export default function Review({ beat, collabs, freeDownload, onPublish, onOpenB
         <div className={styles.title}>Check BeatStars before it goes live</div>
         <div className={styles.subtitle}>
           {toFix
-            ? "It's saved as a draft, nothing is public yet. Fix the collabs marked below in the Chrome window first."
+            ? "It's saved as a draft, nothing is public yet. Fix the collabs marked below in the Chrome window first. Settings → Collabs can remember the right account for next time."
             : collabRows.length
               ? "It's saved as a draft, nothing is public yet. Check the collabs it picked, then publish."
               : "It's filled in and saved as a draft. Nothing is public yet."}

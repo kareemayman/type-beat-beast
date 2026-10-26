@@ -24,6 +24,7 @@ export interface RunRequest {
 export interface Collab {
   name: string
   picked: string | null
+  remembered?: boolean // searched for the account remembered in Settings → Collabs, and picked exactly that one
 }
 
 // The steps the main process does: both renders, the stems, BeatStars (filling in, then publishing once the user

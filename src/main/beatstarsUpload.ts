@@ -16,7 +16,7 @@ export interface TrackUpload {
   tagged: string | null // null: no tagged file of the user's own, so BeatStars tags the preview itself
   stems: string | null
   freeDownload: boolean
-  collabs: string[] // names to search for in the collabs section, as the file name has them
+  collabs: { name: string; account: string | null }[] // as the file name has them, with any remembered BeatStars username
 }
 
 // What a fill-in knows about its draft so far, noted as it goes, so a failed one carries on with the same draft
@@ -136,19 +136,21 @@ export async function setFreeDownload(page: Page, on: boolean): Promise<void> {
 // to Producer by itself. At the first surprise (no search box, no account in the results) it stops and leaves that
 // one and the rest to the user, rather than clicking around in their account. Answers with what it picked and a
 // snapshot of the section as it left it (kept while this is new, to check the picks against and fix the script from).
-export async function addCollaborators(page: Page, names: string[]): Promise<{ collabs: Collab[]; snapshot: string }> {
-  const collabs: Collab[] = names.map((name) => ({ name, picked: null }))
-  for (const collab of collabs) {
-    collab.picked = await addCollaborator(page, collab.name).catch(() => null)
-    if (!collab.picked) break
+export async function addCollaborators(page: Page, wanted: TrackUpload['collabs']): Promise<{ collabs: Collab[]; snapshot: string }> {
+  const collabs: Collab[] = wanted.map(({ name, account }) => ({ name, picked: null, ...(account && { remembered: true }) }))
+  for (const [i, { name, account }] of wanted.entries()) {
+    collabs[i].picked = await addCollaborator(page, name, account).catch(() => null)
+    if (!collabs[i].picked) break
   }
   return { collabs, snapshot: await collabSnapshot(page) }
 }
 
 // One collaborator row (seen in the user's first collab run, 2026-10-23): an "Artist" search box, and under it
 // BeatStars' results, one button per account (`bs-user-search button.button-user-selection`) with its name and
-// "@ username". Answers with the account it picked, like "WelcomeCarson (@welcomecarson)".
-async function addCollaborator(page: Page, name: string): Promise<string | null> {
+// "@ username". With a remembered `account` (Settings → Collabs) it searches for that username and picks exactly
+// it; otherwise it searches for the name as the file has it and picks the first result, the user's way. Answers
+// with the account it picked, like "WelcomeCarson (@welcomecarson)".
+async function addCollaborator(page: Page, name: string, account: string | null): Promise<string | null> {
   const section = page.locator('studio-track-form-collaborators-wrapper')
   const rows = section.locator('studio-track-form-collaborators-item-row')
   const before = await rows.count()
@@ -157,31 +159,40 @@ async function addCollaborator(page: Page, name: string): Promise<string | null>
   const search = row.getByRole('textbox', { name: 'Artist' })
   if (!(await appears(search, 10_000))) return null
   await search.click()
-  await search.pressSequentially(name, { delay: 120 })
+  await search.pressSequentially(account ?? name, { delay: 120 })
   await page.waitForTimeout(1500) // the results catch up with the typing
-  const first = row.locator('bs-user-search button.button-user-selection').first()
-  if (!(await appears(first, 15_000))) return null
+  const results = row.locator('bs-user-search button.button-user-selection')
+  if (!(await appears(results.first(), 15_000))) return null
+  const choice = account ? await resultWithHandle(results, account) : results.first()
   // Only ever an account: never an offer to invite someone by email, or a "no results" line.
-  if (/invite|e-?mail|no results|not found/i.test(await first.innerText())) return null
-  const account = await resultAccount(first)
-  if (!account) return null
-  await first.click()
+  if (!choice || /invite|e-?mail|no results|not found/i.test(await choice.innerText())) return null
+  const picked = await resultAccount(choice)
+  if (!picked) return null
+  await choice.click()
   // It took once the row shows the account: its picture instead of the empty placeholder, or its name in the box.
   const picture = row.locator('.wrapper-input-avatar img')
   for (let tries = 0; tries < 10; tries++) {
     await page.waitForTimeout(500)
     const src = (await picture.getAttribute('src').catch(() => null)) ?? ''
-    if (!src.includes('default-avatar') || (await search.inputValue()).toLowerCase() === account.name.toLowerCase()) return account.label
+    if (!src.includes('default-avatar') || (await search.inputValue()).toLowerCase() === picked.name.toLowerCase()) return picked.label
+  }
+  return null
+}
+
+// The result for exactly this username, if BeatStars listed it.
+async function resultWithHandle(results: Locator, account: string): Promise<Locator | null> {
+  for (let i = 0; i < (await results.count()); i++) {
+    if ((await resultAccount(results.nth(i)))?.handle?.toLowerCase() === `@${account.toLowerCase()}`) return results.nth(i)
   }
   return null
 }
 
 // The account a result button stands for: its name, and the "@ username" line under it.
-export async function resultAccount(result: Locator): Promise<{ name: string; label: string } | null> {
+export async function resultAccount(result: Locator): Promise<{ name: string; handle: string | null; label: string } | null> {
   const name = clean(await result.locator('.user-name').innerText())
   const lines = (await result.locator('.user-display-name .sub-title').allInnerTexts()).map(clean)
-  const handle = lines.find((line) => line.startsWith('@'))?.replace(/^@\s*/, '@')
-  return name ? { name, label: handle ? `${name} (${handle})` : name } : null
+  const handle = lines.find((line) => line.startsWith('@'))?.replace(/^@\s*/, '@') ?? null
+  return name ? { name, handle, label: handle ? `${name} (${handle})` : name } : null
 }
 
 // The collaborators section and any open dropdown as HTML, so the script can be checked and fixed without another

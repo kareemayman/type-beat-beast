@@ -33,6 +33,19 @@ describe('cleanSettings', () => {
     expect(cleanSettings({ ...current, publishTime: 'later', stems: false }, current)).toEqual({ ...current, stems: false })
   })
 
+  it('keeps collab accounts with both names, without the @, one per spelling', () => {
+    const collabAccounts = [
+      { name: ' wecomeCarson ', account: '@welcomecarson' },
+      { name: 'sky', account: '' },
+      { name: '', account: 'prodbysky' },
+      { name: 'cozee', account: 42 },
+      'prodcozee',
+      { name: 'WECOMECARSON', account: 'welcomecarson' },
+    ]
+    expect(cleanSettings({ collabAccounts }).collabAccounts).toEqual([{ name: 'WECOMECARSON', account: 'welcomecarson' }])
+    expect(cleanSettings({ collabAccounts: 'none' }).collabAccounts).toEqual([])
+  })
+
   it('keeps only real tag names', () => {
     expect(cleanSettings({ tagNames: ['tag', '', '  ', 42, null, 'TAG 2'] }).tagNames).toEqual(['tag', 'TAG 2'])
   })

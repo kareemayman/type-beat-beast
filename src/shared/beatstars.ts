@@ -1,5 +1,6 @@
 // What the app types into BeatStars' track form, worked out from the beat details (see "BeatStars" in CLAUDE.md).
 import type { BeatKey } from './parseBeatName'
+import type { CollabAccount } from './settings'
 
 // BeatStars' title box counts up to 60 characters.
 export const TITLE_LIMIT = 60
@@ -29,6 +30,11 @@ const OTHER_NAME: Record<string, string> = {
   E_SHARP_MINOR: 'F_MINOR',
   F_FLAT_MAJOR: 'E_MAJOR',
   F_FLAT_MINOR: 'E_MINOR',
+}
+
+// The BeatStars username remembered for a collaborator's file-name spelling (Settings → Collabs), whatever the case.
+export function collabAccountFor(name: string, accounts: CollabAccount[]): string | null {
+  return accounts.find((entry) => entry.name.toLowerCase() === name.trim().toLowerCase())?.account ?? null
 }
 
 // Whether what BeatStars shows for a picked collaborator has their name from the file in it, comparing only letters

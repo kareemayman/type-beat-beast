@@ -1,5 +1,11 @@
 import { parseTime } from './schedule'
 
+// A collaborator whose BeatStars account isn't spelled the way the file names have them.
+export interface CollabAccount {
+  name: string // as the file names spell it, e.g. "wecomeCarson"
+  account: string // their BeatStars username, without the @
+}
+
 // The app's settings. The main process keeps them in a file (src/main/settings.ts); the page reads and
 // changes them over IPC.
 export interface Settings {
@@ -14,6 +20,7 @@ export interface Settings {
   mp3Rate: '192' | '256' | '320'
   publishTime: string // "HH:MM", local time
   tagNames: string[] // mixer track names the user has confirmed as their tag
+  collabAccounts: CollabAccount[] // collabs whose BeatStars username differs from the file names' spelling
   flPath: string // FL64.exe; empty until the app finds it or the user picks it
   outputFolder: string // where beat folders go; empty means next to each .flp
   notes: string // the Notes window's text
@@ -43,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mp3Rate: '320',
   publishTime: '18:00',
   tagNames: [],
+  collabAccounts: [],
   flPath: '',
   outputFolder: '',
   notes: DEFAULT_NOTES,
@@ -67,10 +75,24 @@ export function cleanSettings(values: unknown, base: Settings = DEFAULT_SETTINGS
     mp3Rate: oneOf(v.mp3Rate, ['192', '256', '320'], base.mp3Rate),
     publishTime: typeof v.publishTime === 'string' && parseTime(v.publishTime) ? v.publishTime : base.publishTime,
     tagNames: Array.isArray(v.tagNames) ? v.tagNames.filter((name): name is string => typeof name === 'string' && name.trim() !== '') : base.tagNames,
+    collabAccounts: Array.isArray(v.collabAccounts) ? cleanCollabAccounts(v.collabAccounts) : base.collabAccounts,
     flPath: typeof v.flPath === 'string' ? v.flPath : base.flPath,
     outputFolder: typeof v.outputFolder === 'string' ? v.outputFolder : base.outputFolder,
     notes: typeof v.notes === 'string' ? v.notes : base.notes,
   }
+}
+
+// Collab accounts with both names filled in, trimmed, the username without its @, and one entry per spelling (in any
+// case; a later entry wins).
+function cleanCollabAccounts(values: unknown[]): CollabAccount[] {
+  const bySpelling = new Map<string, CollabAccount>()
+  for (const value of values) {
+    const v = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+    const name = typeof v.name === 'string' ? v.name.trim() : ''
+    const account = typeof v.account === 'string' ? v.account.trim().replace(/^@+/, '') : ''
+    if (name && account) bySpelling.set(name.toLowerCase(), { name, account })
+  }
+  return [...bySpelling.values()]
 }
 
 // The fields a change touched, with their values as saved: what the other windows need to hear.

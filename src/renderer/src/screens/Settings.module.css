@@ -350,6 +350,10 @@
   font-weight: 800;
 }
 
+.chip[data-tone='sky'] {
+  background: var(--sky);
+}
+
 .chip svg {
   flex: none;
 }
@@ -404,6 +408,17 @@
 
 .addTag::placeholder {
   color: var(--text2);
+}
+
+/* Collabs: the file name's spelling and the BeatStars username, side by side */
+.addPair {
+  display: flex;
+  gap: 8px;
+}
+
+.addPair .addTag {
+  flex: 1;
+  min-width: 0;
 }
 
 /* Note written in the margin while the screen is unfinished */

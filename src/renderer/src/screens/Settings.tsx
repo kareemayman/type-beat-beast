@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, CircleAlert, CircleCheck, FolderOpen, Hand, LoaderCircle, LogIn, LogOut, MicVocal, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react'
+import { ChevronDown, CircleAlert, CircleCheck, FolderOpen, Hand, Handshake, LoaderCircle, LogIn, LogOut, MicVocal, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react'
 import type { BeatStarsSession, FlStudioStatus } from '../../../shared/api'
 import Card from '../components/Card'
 import ConfirmButton from '../components/ConfirmButton'
@@ -45,6 +45,7 @@ export default function Settings() {
   const [fl, setFl] = useState<FlStudioStatus | null>(null) // null while it's looking
   const [bs, setBs] = useState<BeatStarsCard>('checking')
   const [tagDraft, setTagDraft] = useState('')
+  const [collabDraft, setCollabDraft] = useState({ name: '', account: '' })
 
   // FL Studio is looked up each time Settings opens, so a moved or reinstalled FL shows up here.
   useEffect(() => {
@@ -104,6 +105,15 @@ export default function Settings() {
     const name = tagDraft.trim()
     if (name && !settings.tagNames.some((tag) => tag.toLowerCase() === name.toLowerCase())) update({ tagNames: [...settings.tagNames, name] })
     setTagDraft('')
+  }
+
+  // A spelling and its BeatStars username; a spelling that's already there gets the new username.
+  function addCollabAccount() {
+    const name = collabDraft.name.trim()
+    const account = collabDraft.account.trim().replace(/^@+/, '')
+    if (!name || !account) return
+    update({ collabAccounts: [...settings.collabAccounts.filter((entry) => entry.name.toLowerCase() !== name.toLowerCase()), { name, account }] })
+    setCollabDraft({ name: '', account: '' })
   }
 
   return (
@@ -267,6 +277,50 @@ export default function Settings() {
             <Row title="Show Chrome" sub="Watch it fill in BeatStars. Off, it works out of sight until you open it.">
               <Switch label="Show Chrome" checked={settings.bsShowChrome} onChange={(bsShowChrome) => update({ bsShowChrome })} />
             </Row>
+          </Card>
+
+          {/* Collabs whose BeatStars account isn't spelled like the file names have them (see CLAUDE.md, "Naming system"). */}
+          <Card sticker="Collabs" stickerColor="var(--sky)" className={`${styles.card} ${styles.tags}`}>
+            <p className={styles.note}>When a file name spells a collab differently from their BeatStars account, the app searches for this account instead and picks exactly it.</p>
+            <div className={styles.chips}>
+              {settings.collabAccounts.length ? (
+                settings.collabAccounts.map(({ name, account }) => (
+                  <span key={name} className={styles.chip} data-tone="sky">
+                    <Handshake size={14} strokeWidth={2.75} />
+                    <span className={styles.chipName}>
+                      {name} → @{account}
+                    </span>
+                    <button
+                      aria-label={`Forget ${name}`}
+                      title={`Forget ${name}`}
+                      onClick={() => update({ collabAccounts: settings.collabAccounts.filter((entry) => entry.name !== name) })}
+                    >
+                      <X size={14} strokeWidth={3} />
+                    </button>
+                  </span>
+                ))
+              ) : (
+                <span className={styles.none}>None yet. Names that match their account need nothing here.</span>
+              )}
+            </div>
+            <div className={styles.addPair}>
+              <input
+                className={styles.addTag}
+                value={collabDraft.name}
+                placeholder="As the file name has it"
+                aria-label="Collab as the file name spells it"
+                onChange={(e) => setCollabDraft((draft) => ({ ...draft, name: e.target.value }))}
+                onKeyDown={(e) => e.key === 'Enter' && addCollabAccount()}
+              />
+              <input
+                className={styles.addTag}
+                value={collabDraft.account}
+                placeholder="@ on BeatStars, press Enter"
+                aria-label="Their BeatStars username"
+                onChange={(e) => setCollabDraft((draft) => ({ ...draft, account: e.target.value }))}
+                onKeyDown={(e) => e.key === 'Enter' && addCollabAccount()}
+              />
+            </div>
           </Card>
 
           {/* The names Tag detection trusts first (see CLAUDE.md). Running a beat adds its tag track's name. */}
