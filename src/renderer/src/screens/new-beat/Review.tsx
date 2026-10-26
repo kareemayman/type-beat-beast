@@ -29,7 +29,7 @@ export default function Review({ beat, collabs, freeDownload, onPublish, onOpenB
     return { label: 'Collab', value: picked ? `${name} → ${picked}` : name, flag }
   })
   const rows: { label: string; value: string; flag: Flag }[] = [
-    { label: 'Title', value: beatStarsTitle(beat.name) ?? beat.name, flag: 'matched' },
+    { label: 'Title', value: beatStarsTitle(beat.name, beat.artist) ?? beat.name, flag: 'matched' },
     { label: 'BPM', value: beat.bpm, flag: 'matched' },
     { label: 'Key', value: longKey(beat.key), flag: 'matched' },
     ...(collabRows.length ? collabRows : [{ label: 'Collab', value: 'Solo beat', flag: 'matched' as const }]),

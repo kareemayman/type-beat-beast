@@ -10,23 +10,32 @@ const ON_BEATSTARS = [
 ]
 
 describe('beatStarsTitle', () => {
+  const artist = 'Rich Amiri'
+
   it("writes the user's title, with every word of the name capitalized", () => {
-    expect(beatStarsTitle('roadster')).toBe('Roadster [BUY 2, GET 1] - Rich Amiri Type Beat') // as published, 2026-10-20
-    expect(beatStarsTitle(' 8  bit ')).toBe('8 Bit [BUY 2, GET 1] - Rich Amiri Type Beat')
-    expect(beatStarsTitle('DnB dreams')).toBe('DnB Dreams [BUY 2, GET 1] - Rich Amiri Type Beat')
+    expect(beatStarsTitle('roadster', artist)).toBe('Roadster [BUY 2, GET 1] - Rich Amiri Type Beat') // as published, 2026-10-20
+    expect(beatStarsTitle(' 8  bit ', artist)).toBe('8 Bit [BUY 2, GET 1] - Rich Amiri Type Beat')
+    expect(beatStarsTitle('DnB dreams', artist)).toBe('DnB Dreams [BUY 2, GET 1] - Rich Amiri Type Beat')
   })
 
   it('switches to the short form over 60 characters', () => {
-    const longest = beatStarsTitle('x'.repeat(22)) // the longest name the full form fits
+    const longest = beatStarsTitle('x'.repeat(22), artist) // the longest name the full form fits
     expect(longest).toHaveLength(60)
     expect(longest).toContain('- Rich Amiri Type Beat')
-    expect(beatStarsTitle('somethings never change')).toBe('Somethings Never Change [BUY 2 GET 1] Amiri Type Beat')
+    expect(beatStarsTitle('somethings never change', artist)).toBe('Somethings Never Change [BUY 2 GET 1] Amiri Type Beat')
   })
 
-  it('gives up when even the short form is too long', () => {
-    expect(beatStarsTitle('x'.repeat(30))).toHaveLength(60)
-    expect(beatStarsTitle('x'.repeat(31))).toBeNull()
-    expect(beatStarsTitle('  ')).toBeNull()
+  it("uses another artist's name, and their last name in the short form", () => {
+    expect(beatStarsTitle('roadster', 'Ken Carson')).toBe('Roadster [BUY 2, GET 1] - Ken Carson Type Beat')
+    expect(beatStarsTitle('somethings never change', ' Ken  Carson ')).toBe('Somethings Never Change [BUY 2 GET 1] Carson Type Beat')
+    expect(beatStarsTitle('somethings never change', 'Che')).toBe('Somethings Never Change [BUY 2, GET 1] - Che Type Beat')
+  })
+
+  it('gives up when even the short form is too long, or a name is missing', () => {
+    expect(beatStarsTitle('x'.repeat(30), artist)).toHaveLength(60)
+    expect(beatStarsTitle('x'.repeat(31), artist)).toBeNull()
+    expect(beatStarsTitle('  ', artist)).toBeNull()
+    expect(beatStarsTitle('roadster', '  ')).toBeNull()
   })
 })
 

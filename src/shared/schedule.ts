@@ -38,6 +38,12 @@ export function dayKey(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
+// A date and time the way a date-and-time box holds it: "YYYY-MM-DDTHH:MM" in local time. (new Date() reads it
+// back as local time too.)
+export function dateTimeKey(date: Date): string {
+  return `${dayKey(date)}T${formatTime({ hours: date.getHours(), minutes: date.getMinutes() })}`
+}
+
 // The other way round: "YYYY-MM-DD" → that day at midnight, local time.
 export function fromDayKey(day: string): Date {
   const [year, month, date] = day.split('-').map(Number)

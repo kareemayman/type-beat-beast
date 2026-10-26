@@ -19,12 +19,32 @@ export interface Settings {
   wavBits: '16' | '24' | '32f'
   mp3Rate: '192' | '256' | '320'
   publishTime: string // "HH:MM", local time
+  artist: string // the "X" in "X Type Beat", in both titles
+  videoTitle: string // the YouTube title's template (placeholders in src/shared/youtube.ts)
+  videoDescription: string // the YouTube description's template
   tagNames: string[] // mixer track names the user has confirmed as their tag
   collabAccounts: CollabAccount[] // collabs whose BeatStars username differs from the file names' spelling
   flPath: string // FL64.exe; empty until the app finds it or the user picks it
   outputFolder: string // where beat folders go; empty means next to each .flp
   notes: string // the Notes window's text
 }
+
+// The user's YouTube description (CLAUDE.md, "YouTube description"), with the beat's values as placeholders.
+const DEFAULT_DESCRIPTION = `💰 Download/Purchase | Untagged: {beatStarsLink}
+🌐 Website: https://beatstars.com/kriko
+📧 Email: contactkriko@gmail.com
+
+This beat is free to use for non profit use only!
+Commercial use is NOT allowed unless you have purchased a license.
+
+Credits: ({credits})
+
+Key: {key}
+BPM: {bpm}
+
+Buy 2 Get 1 Free (Add 3 Beats to Cart)
+Buy 3 Get 2 Free (Add 5 Beats to Cart)
+Buy 4 Get 3 Free (Add 7 Beats to Cart)`
 
 // The Notes window starts with the naming rules (see CLAUDE.md, "Naming system").
 const DEFAULT_NOTES = `beat name - bpm key
@@ -49,6 +69,9 @@ export const DEFAULT_SETTINGS: Settings = {
   wavBits: '24',
   mp3Rate: '320',
   publishTime: '18:00',
+  artist: 'Rich Amiri',
+  videoTitle: '[FREE] {artist} Type Beat - "{beatName}"',
+  videoDescription: DEFAULT_DESCRIPTION,
   tagNames: [],
   collabAccounts: [],
   flPath: '',
@@ -74,6 +97,9 @@ export function cleanSettings(values: unknown, base: Settings = DEFAULT_SETTINGS
     wavBits: oneOf(v.wavBits, ['16', '24', '32f'], base.wavBits),
     mp3Rate: oneOf(v.mp3Rate, ['192', '256', '320'], base.mp3Rate),
     publishTime: typeof v.publishTime === 'string' && parseTime(v.publishTime) ? v.publishTime : base.publishTime,
+    artist: typeof v.artist === 'string' && v.artist.trim() ? v.artist.trim() : base.artist,
+    videoTitle: typeof v.videoTitle === 'string' && v.videoTitle.trim() ? v.videoTitle : base.videoTitle,
+    videoDescription: typeof v.videoDescription === 'string' ? v.videoDescription : base.videoDescription,
     tagNames: Array.isArray(v.tagNames) ? v.tagNames.filter((name): name is string => typeof name === 'string' && name.trim() !== '') : base.tagNames,
     collabAccounts: Array.isArray(v.collabAccounts) ? cleanCollabAccounts(v.collabAccounts) : base.collabAccounts,
     flPath: typeof v.flPath === 'string' ? v.flPath : base.flPath,

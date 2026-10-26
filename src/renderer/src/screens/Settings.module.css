@@ -210,6 +210,59 @@
   flex: none;
 }
 
+/* YouTube: the video's text */
+.textBox,
+.textArea {
+  width: 100%;
+  padding: 0 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  background: var(--card2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.textBox {
+  height: 40px;
+}
+
+.textArea {
+  padding: 10px 12px;
+  line-height: 1.45;
+  resize: none;
+}
+
+/* What a template turns into, for the loaded beat or an example */
+.preview {
+  overflow: hidden;
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewBox {
+  max-height: 260px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 2.5px dashed var(--track);
+  border-radius: 12px;
+  color: var(--text);
+  font: 700 13px/1.45 var(--font-ui);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.descriptionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 /* A quiet way back to the default */
 .reset {
   display: inline-flex;

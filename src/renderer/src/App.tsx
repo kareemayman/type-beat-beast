@@ -23,7 +23,8 @@ function beatStarsProblem(beat: Beat): string | null {
   if (!beat.name.trim()) return 'Give the beat a name.'
   if (!isValidBpm(beat.bpm)) return 'Fill in the BPM (40–300).'
   if (!parseKey(beat.key)?.mode) return 'Fill in the key with major or minor, like "C# min". BeatStars needs it.'
-  if (!beatStarsTitle(beat.name)) return `"${beat.name}" makes a BeatStars title over 60 characters. Shorten the beat name.`
+  if (!beat.artist.trim()) return 'Fill in the artist (More → Artist). Both titles need it.'
+  if (!beatStarsTitle(beat.name, beat.artist)) return `"${beat.name}" makes a BeatStars title over 60 characters. Shorten the beat name.`
   if (!beat.cover) return 'Drop a cover image too. BeatStars needs artwork.'
   if (!/\.(jpe?g|png|webp)$/i.test(beat.cover.path)) return 'Use a JPG, PNG or WebP cover for BeatStars.'
   return null
@@ -66,8 +67,9 @@ export default function App() {
 
   // A page with no project on it follows the defaults in Settings. Once a project is loaded, its options are its own.
   useEffect(() => {
-    setBeat((b) => (b.fileName || (b.stems === settings.stems && b.bsFile === settings.bsFile) ? b : { ...b, stems: settings.stems, bsFile: settings.bsFile }))
-  }, [settings.stems, settings.bsFile])
+    const { stems, bsFile, artist } = settings
+    setBeat((b) => (b.fileName || (b.stems === stems && b.bsFile === bsFile && b.artist === artist) ? b : { ...b, stems, bsFile, artist }))
+  }, [settings])
 
   // The cover preview is a blob: URL held in memory; free it once it's replaced.
   useEffect(() => {
@@ -103,6 +105,7 @@ export default function App() {
       beatName: beat.name,
       tagIndex: beat.tagIndex,
       stems: beat.stems,
+      artist: beat.artist.trim(),
       bpm: Number(beat.bpm),
       key: beat.key,
       cover: beat.cover?.path ?? '', // beatStarsProblem made sure there is one
@@ -202,7 +205,7 @@ export default function App() {
             onGoSettings={() => setScreen('settings')}
           />
         ) : screen === 'settings' ? (
-          <Settings />
+          <Settings beat={beat} />
         ) : (
           <History beat={beat} pipeline={pipeline} />
         )}

@@ -61,7 +61,7 @@ export default function NewBeat({ beat, setBeat, pipeline, onRun, onNewBeat, onS
     const result = await window.api.readProject(window.api.pathForFile(file))
     if (!result.ok) return toast('failed', result.error)
     const { project } = result
-    setBeat((b) => beatFromProject(project, settings.tagNames, b))
+    setBeat((b) => beatFromProject(project, settings, b))
     pipeline.reset()
     if (!project.beat.ok) toast('info', "Couldn't read the BPM and key from the name. Fill them in.")
     // A guessed tag track needs a look before anything renders.
@@ -89,7 +89,7 @@ export default function NewBeat({ beat, setBeat, pipeline, onRun, onNewBeat, onS
         <OptionsCard stems={beat.stems} bsFile={beat.bsFile} quality={qualityLabel(settings)} onChange={patch} onGoSettings={onGoSettings} />
         <button className={styles.moreToggle} aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
           {moreOpen ? <ChevronUp size={18} strokeWidth={2.5} /> : <Plus size={18} strokeWidth={2.5} />}
-          {moreOpen ? 'Less' : 'More: collabs, tag track, timers'}
+          {moreOpen ? 'Less' : 'More: collabs, artist, video, tag track'}
         </button>
         {moreOpen && <MoreCard beat={beat} steps={steps} phase={phase} onChange={patch} />}
       </div>

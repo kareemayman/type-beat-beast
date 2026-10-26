@@ -45,8 +45,8 @@ export function cleanRunRequest(value: unknown): RunRequest | null {
   if (bpm === null || typeof v.key !== 'string' || typeof v.cover !== 'string' || !/\.(jpe?g|png|webp)$/i.test(v.cover) || (v.bsFile !== 'mp3' && v.bsFile !== 'wav')) return null
   // Names that get typed into BeatStars: a few short ones.
   const collabs = Array.isArray(v.collabs) && v.collabs.length <= 10 && v.collabs.every((c) => typeof c === 'string' && c.trim() && c.length <= 60) ? (v.collabs as string[]) : null
-  if (!collabs) return null
-  return { project: v.project, beatName: v.beatName, tagIndex, stems: v.stems, bpm, key: v.key, cover: v.cover, bsFile: v.bsFile, collabs }
+  if (!collabs || typeof v.artist !== 'string' || !v.artist.trim() || v.artist.length > 60) return null
+  return { project: v.project, beatName: v.beatName, tagIndex, stems: v.stems, artist: v.artist, bpm, key: v.key, cover: v.cover, bsFile: v.bsFile, collabs }
 }
 
 export const isRealStep = (value: unknown): value is RealStep => REAL_STEPS.includes(value as RealStep)
@@ -239,8 +239,8 @@ async function beatStarsWindow(bs: NonNullable<Run['bs']>): Promise<UploadBrowse
 // What BeatStars gets: the beat folder's files and the beat details, with the title and key as BeatStars wants them,
 // and each collab's BeatStars username when Settings → Collabs remembers one for that spelling.
 function trackUpload(run: Run, settings: Settings): TrackUpload {
-  const { beatName, bpm, key, cover, bsFile, stems } = run.request
-  const title = beatStarsTitle(beatName)
+  const { beatName, artist, bpm, key, cover, bsFile, stems } = run.request
+  const title = beatStarsTitle(beatName, artist)
   if (!title) throw new Error(`"${beatName}" makes a title over BeatStars' 60 characters. Shorten the beat name, then run it again.`)
   const parsed = parseKey(key)
   const bsKey = parsed && beatStarsKey(parsed)

@@ -12,6 +12,7 @@ export interface RunRequest {
   beatName: string
   tagIndex: number | null // the tag's mixer track, or null for no tag
   stems: boolean
+  artist: string // the "X" in "X Type Beat", for BeatStars' title
   bpm: number
   key: string // as the beat details show it ("C# min"); BeatStars needs major or minor
   cover: string // the cover image, BeatStars' artwork

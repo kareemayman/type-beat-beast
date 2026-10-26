@@ -1,9 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, CircleAlert, CircleCheck, FolderOpen, Hand, Handshake, LoaderCircle, LogIn, LogOut, MicVocal, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react'
 import type { BeatStarsSession, FlStudioStatus } from '../../../shared/api'
+import { DEFAULT_SETTINGS } from '../../../shared/settings'
+import { credits, videoDescription, videoTitle, type VideoValues } from '../../../shared/youtube'
 import Card from '../components/Card'
 import ConfirmButton from '../components/ConfirmButton'
 import { Segmented, Switch } from '../components/controls'
+import { videoValues, type Beat } from '../lib/beat'
 import { useMediaQuery } from '../lib/environment'
 import { useSettings } from '../lib/settings'
 import { useToast } from '../lib/toasts'
@@ -11,6 +14,24 @@ import styles from './Settings.module.css'
 
 // Every quarter hour of the day, "00:00" to "23:45".
 const TIMES = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
+
+// What the previews show for the BeatStars link, which only exists once BeatStars has published.
+const LINK_STAND_IN = 'https://bsta.rs/fLWlVt'
+
+// A text setting typed into freely, saved when the box is left (or on Enter, for one line). Saving each key
+// wouldn't work: the settings trim "Rich " to "Rich" before the next word is typed.
+function DraftText({ value, label, multiline, className, onSave }: { value: string; label: string; multiline?: boolean; className: string; onSave(value: string): void }) {
+  const [draft, setDraft] = useState(value)
+  useEffect(() => setDraft(value), [value]) // a reset, or a change from another window, shows here
+  const save = () => {
+    if (draft !== value) onSave(draft)
+  }
+  return multiline ? (
+    <textarea className={className} value={draft} aria-label={label} rows={9} onChange={(e) => setDraft(e.target.value)} onBlur={save} />
+  ) : (
+    <input className={className} value={draft} aria-label={label} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+  )
+}
 
 // One setting: what it is on the left, its control on the right.
 function Row({ title, sub, className = '', children }: { title: string; sub?: string; className?: string; children: ReactNode }) {
@@ -39,13 +60,19 @@ function beatStarsLook(bs: BeatStarsCard): { tone: string; icon: LucideIcon; tit
 }
 
 // Built card by card from the design. Every change saves right away (see lib/settings.tsx).
-export default function Settings() {
+export default function Settings({ beat }: { beat: Beat }) {
   const { settings, update } = useSettings()
   const toast = useToast()
   const [fl, setFl] = useState<FlStudioStatus | null>(null) // null while it's looking
   const [bs, setBs] = useState<BeatStarsCard>('checking')
   const [tagDraft, setTagDraft] = useState('')
   const [collabDraft, setCollabDraft] = useState({ name: '', account: '' })
+  const [descriptionView, setDescriptionView] = useState<'template' | 'preview'>('template')
+
+  // The YouTube previews use the beat on the New beat screen, or roadster when none is loaded.
+  const example: VideoValues = beat.fileName
+    ? { ...videoValues(beat, settings.producerName, LINK_STAND_IN), artist: settings.artist }
+    : { beatName: 'roadster', artist: settings.artist, bpm: '140', key: 'D#min', credits: credits(settings.producerName, []), beatStarsLink: LINK_STAND_IN }
 
   // FL Studio is looked up each time Settings opens, so a moved or reinstalled FL shows up here.
   useEffect(() => {
@@ -232,8 +259,63 @@ export default function Settings() {
               <Switch label="Free download" checked={settings.freeDownload} onChange={(freeDownload) => update({ freeDownload })} />
             </Row>
           </Card>
+
+          {/* The names Tag detection trusts first (see CLAUDE.md). Running a beat adds its tag track's name. */}
+          <Card sticker="Tags" stickerColor="var(--yellow)" className={`${styles.card} ${styles.tags}`}>
+            <p className={styles.note}>A mixer track with one of these names gets picked as the voice tag. Otherwise the app guesses.</p>
+            <div className={styles.chips}>
+              {settings.tagNames.length ? (
+                settings.tagNames.map((name) => (
+                  <span key={name} className={styles.chip}>
+                    <MicVocal size={14} strokeWidth={2.75} />
+                    <span className={styles.chipName}>{name}</span>
+                    <button aria-label={`Forget ${name}`} title={`Forget ${name}`} onClick={() => update({ tagNames: settings.tagNames.filter((tag) => tag !== name) })}>
+                      <X size={14} strokeWidth={3} />
+                    </button>
+                  </span>
+                ))
+              ) : (
+                <span className={styles.none}>None yet. Running a beat adds its tag track's name here.</span>
+              )}
+            </div>
+            <input
+              className={styles.addTag}
+              value={tagDraft}
+              placeholder="Add a track name, press Enter"
+              aria-label="Add tag track name"
+              onChange={(e) => setTagDraft(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && addTag()}
+            />
+          </Card>
+
+          <Card sticker="Appearance" stickerColor="#F4F7FB" className={styles.card}>
+            <Row title="Theme" sub="System follows Windows">
+              <Segmented
+                label="Theme"
+                value={settings.themePref}
+                options={[
+                  ['dark', 'Dark'],
+                  ['light', 'Light'],
+                  ['system', 'System'],
+                ]}
+                onChange={(themePref) => update({ themePref })}
+              />
+            </Row>
+            <Row title="Motion" sub={windowsReducesMotion ? 'Animation effects are off in Windows, so it stays reduced' : 'Reduced swaps bounces for fades'}>
+              <Segmented
+                label="Motion"
+                value={settings.motion}
+                options={[
+                  ['full', 'Full'],
+                  ['reduced', 'Reduced'],
+                ]}
+                onChange={(motion) => update({ motion })}
+              />
+            </Row>
+          </Card>
         </div>
 
+        {/* Publishing: YouTube, BeatStars and its collabs. */}
         <div className={styles.column}>
           <Card sticker="YouTube" stickerColor="var(--rose)" className={styles.card}>
             <Row title="Daily publish time" sub="One video a day, at this time on this PC's clock." className={styles.timeRow}>
@@ -252,6 +334,55 @@ export default function Settings() {
                 <ChevronDown className={styles.chevron} size={18} strokeWidth={3} />
               </label>
             </Row>
+
+            {/* The video's text (see CLAUDE.md, "YouTube title" and "YouTube description"). The artist and the title
+                can be changed for one beat in its More card; the description only here. */}
+            <div className={styles.path}>
+              <div className={styles.rowTitle}>
+                Artist <span className={styles.pathHint}>· the X in “X Type Beat”, in both titles</span>
+              </div>
+              <DraftText className={styles.textBox} label="Artist" value={settings.artist} onSave={(artist) => update({ artist })} />
+            </div>
+            <div className={styles.path}>
+              <div className={styles.rowTitle}>
+                Video title <span className={styles.pathHint}>· {'{beatName}'} {'{artist}'}</span>
+              </div>
+              <DraftText className={styles.textBox} label="Video title template" value={settings.videoTitle} onSave={(videoTitle) => update({ videoTitle })} />
+              <span className={styles.preview}>{videoTitle(settings.videoTitle, example)}</span>
+              {settings.videoTitle !== DEFAULT_SETTINGS.videoTitle && (
+                <button className={styles.reset} onClick={() => update({ videoTitle: DEFAULT_SETTINGS.videoTitle })}>
+                  <Undo2 size={14} strokeWidth={2.75} />
+                  Back to the original title
+                </button>
+              )}
+            </div>
+            <div className={styles.path}>
+              <div className={styles.descriptionHead}>
+                <div className={styles.rowTitle}>
+                  Description <span className={styles.pathHint}>· {'{beatStarsLink}'} {'{credits}'} {'{key}'} {'{bpm}'}</span>
+                </div>
+                <Segmented
+                  label="Description view"
+                  value={descriptionView}
+                  options={[
+                    ['template', 'Template'],
+                    ['preview', 'Preview'],
+                  ]}
+                  onChange={(view) => setDescriptionView(view)}
+                />
+              </div>
+              {descriptionView === 'template' ? (
+                <DraftText multiline className={styles.textArea} label="Description template" value={settings.videoDescription} onSave={(videoDescription) => update({ videoDescription })} />
+              ) : (
+                <pre className={styles.previewBox}>{videoDescription(settings.videoDescription, example)}</pre>
+              )}
+              {settings.videoDescription !== DEFAULT_SETTINGS.videoDescription && (
+                <button className={styles.reset} onClick={() => update({ videoDescription: DEFAULT_SETTINGS.videoDescription })}>
+                  <Undo2 size={14} strokeWidth={2.75} />
+                  Back to the original description
+                </button>
+              )}
+            </div>
           </Card>
 
           {/* Logging in happens in a normal Chrome window in the app's own profile (see src/main/browser.ts). */}
@@ -321,60 +452,6 @@ export default function Settings() {
                 onKeyDown={(e) => e.key === 'Enter' && addCollabAccount()}
               />
             </div>
-          </Card>
-
-          {/* The names Tag detection trusts first (see CLAUDE.md). Running a beat adds its tag track's name. */}
-          <Card sticker="Tags" stickerColor="var(--yellow)" className={`${styles.card} ${styles.tags}`}>
-            <p className={styles.note}>A mixer track with one of these names gets picked as the voice tag. Otherwise the app guesses.</p>
-            <div className={styles.chips}>
-              {settings.tagNames.length ? (
-                settings.tagNames.map((name) => (
-                  <span key={name} className={styles.chip}>
-                    <MicVocal size={14} strokeWidth={2.75} />
-                    <span className={styles.chipName}>{name}</span>
-                    <button aria-label={`Forget ${name}`} title={`Forget ${name}`} onClick={() => update({ tagNames: settings.tagNames.filter((tag) => tag !== name) })}>
-                      <X size={14} strokeWidth={3} />
-                    </button>
-                  </span>
-                ))
-              ) : (
-                <span className={styles.none}>None yet. Running a beat adds its tag track's name here.</span>
-              )}
-            </div>
-            <input
-              className={styles.addTag}
-              value={tagDraft}
-              placeholder="Add a track name, press Enter"
-              aria-label="Add tag track name"
-              onChange={(e) => setTagDraft(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addTag()}
-            />
-          </Card>
-
-          <Card sticker="Appearance" stickerColor="#F4F7FB" className={styles.card}>
-            <Row title="Theme" sub="System follows Windows">
-              <Segmented
-                label="Theme"
-                value={settings.themePref}
-                options={[
-                  ['dark', 'Dark'],
-                  ['light', 'Light'],
-                  ['system', 'System'],
-                ]}
-                onChange={(themePref) => update({ themePref })}
-              />
-            </Row>
-            <Row title="Motion" sub={windowsReducesMotion ? 'Animation effects are off in Windows, so it stays reduced' : 'Reduced swaps bounces for fades'}>
-              <Segmented
-                label="Motion"
-                value={settings.motion}
-                options={[
-                  ['full', 'Full'],
-                  ['reduced', 'Reduced'],
-                ]}
-                onChange={(motion) => update({ motion })}
-              />
-            </Row>
           </Card>
         </div>
       </div>

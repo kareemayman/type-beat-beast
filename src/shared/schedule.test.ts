@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dayKey, formatTime, fromDayKey, nextFreeSlot, parseTime, type ScheduledVideo } from './schedule'
+import { addDays, dateTimeKey, dayKey, formatTime, fromDayKey, nextFreeSlot, parseTime, type ScheduledVideo } from './schedule'
 
 const SIX_PM = { hours: 18, minutes: 0 }
 const october = (day: number, hours = 0, minutes = 0) => new Date(2026, 9, day, hours, minutes) // local time
@@ -37,6 +37,14 @@ describe('dayKey and addDays', () => {
     expect(dayKey(addDays(october(31, 12), 1))).toBe('2026-11-01')
     expect(dayKey(addDays(october(1, 12), -1))).toBe('2026-09-30')
     expect(dayKey(addDays(new Date(2026, 11, 31), 1))).toBe('2027-01-01')
+  })
+})
+
+describe('dateTimeKey', () => {
+  it('writes a local date and time the way a date-and-time box holds it, and reads back the same', () => {
+    expect(dateTimeKey(october(28, 18))).toBe('2026-10-28T18:00')
+    expect(dateTimeKey(october(5, 7, 5))).toBe('2026-10-05T07:05')
+    expect(new Date(dateTimeKey(october(28, 18)))).toEqual(october(28, 18))
   })
 })
 

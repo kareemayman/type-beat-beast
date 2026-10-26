@@ -7,6 +7,7 @@ describe('cleanRunRequest', () => {
     beatName: 'flowers',
     tagIndex: 11,
     stems: true,
+    artist: 'Rich Amiri',
     bpm: 140,
     key: 'E min',
     cover: 'C:\\Users\\me\\Desktop\\rich amiri_.jpg',
@@ -38,6 +39,8 @@ describe('cleanRunRequest', () => {
       { ...good, collabs: ['welcomeCarson', ''] },
       { ...good, collabs: [42] },
       { ...good, collabs: Array(11).fill('sky') },
+      { ...good, artist: '  ' },
+      { ...good, artist: 7 },
     ]) {
       expect(cleanRunRequest(bad)).toBeNull()
     }

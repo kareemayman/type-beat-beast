@@ -24,7 +24,7 @@ Desktop app (Electron + TypeScript) for a type beat producer. It takes a finishe
 
 - `npm run dev` starts the app with hot reload (only the React app reloads; after changing `src/main` or `src/preload`, stop and restart it) · `npm run build` builds into `out/` · `npm start` runs the built app · `npm run typecheck` checks types · `npm test` runs the Vitest tests (`*.test.ts` next to the code) · `npm run record:beatstars` (`scripts/record-beatstars.mjs`) opens Playwright's recorder on the app's Chrome profile at BeatStars' sign-in page; what the user does there is saved to `recordings\` (git-ignored), with anything typed into a password field removed. Only the user runs it: it opens their BeatStars account.
 - Vitest stays on 3.2.x: adding Vitest 4.1 crashes npm 11.2 (`Cannot read properties of null (reading 'edgesOut')`) while it resolves Vitest's optional devtools peers.
-- `src/main/` main process (Node: files, FL Studio, WinRAR, windows; `project.ts` reads .flp files and writes the tag-switched copies; `beatFolder.ts` works out a beat's folder and file names; `render.ts` renders with FL's command line; `stems.ts` names the stems and packs them with WinRAR (or into a ZIP); `run.ts` runs a beat's real steps; `browser.ts` the app's own Chrome profile and the BeatStars session; `beatstarsUpload.ts` fills in a new BeatStars track, one step function at a time; `registry.ts` reads and writes the registry with reg.exe; `settings.ts` keeps the settings file; `flStudio.ts` finds FL Studio; `windows.ts` creates every window with the same lockdown; `notes.ts` the Notes window) · `src/preload/` the bridge, exposes `window.api` · `src/shared/` code and types both sides use (`Api`, the contract for `window.api`; `parseBeatName`, which also reads a key on its own (`parseKey`); `beatstars`, the BeatStars title, Key-list value and collab rules; `schedule`, the daily YouTube slots; `settings`, the settings type, defaults and `cleanSettings`) · `src/renderer/` the React app.
+- `src/main/` main process (Node: files, FL Studio, WinRAR, windows; `project.ts` reads .flp files and writes the tag-switched copies; `beatFolder.ts` works out a beat's folder and file names; `render.ts` renders with FL's command line; `stems.ts` names the stems and packs them with WinRAR (or into a ZIP); `run.ts` runs a beat's real steps; `browser.ts` the app's own Chrome profile and the BeatStars session; `beatstarsUpload.ts` fills in a new BeatStars track, one step function at a time; `registry.ts` reads and writes the registry with reg.exe; `settings.ts` keeps the settings file; `flStudio.ts` finds FL Studio; `windows.ts` creates every window with the same lockdown; `notes.ts` the Notes window) · `src/preload/` the bridge, exposes `window.api` · `src/shared/` code and types both sides use (`Api`, the contract for `window.api`; `parseBeatName`, which also reads a key on its own (`parseKey`); `beatstars`, the BeatStars title, Key-list value and collab rules; `schedule`, the daily YouTube slots; `youtube`, the video's title and description from the templates in Settings; `settings`, the settings type, defaults and `cleanSettings`) · `src/renderer/` the React app.
 - Renderer: two pages, `index.html` (main window, `src/main.tsx`) and `notes.html` (Notes window, `src/notes/`), both listed in `electron.vite.config.ts` · `lib/` state and logic (the settings provider, toasts, the beat model, the pipeline, demo data, small hooks) · `components/` shared UI (Card, TitleBar, Rail, Mascot, Celebration, controls) · `screens/` one folder or file per screen · `styles/tokens.css` the design tokens and every animation. Components use CSS Modules (`*.module.css`); animations whose speed depends on the BPM are set as inline styles.
 - IPC routes so far: `project:read` (invoke) reads an .flp; `settings:load` / `settings:save` (invoke) read and change the settings; `fl:find` / `fl:pick` (invoke) find FL Studio or let the user point to it in Windows' file dialog; `output:pick` (invoke) opens Windows' folder dialog and answers with the folder, which the page saves; `run:start` / `run:step` (invoke) start a beat's run and do one real step of it, `run:stop` (send) stops it (closing its BeatStars window; the draft stays), `run:show` (invoke) brings up the run's BeatStars window for the review's "Open in browser"; `beatstars:session` / `beatstars:login` / `beatstars:logout` (invoke) check, log in to and log out of BeatStars in the app's Chrome profile; `shell:show` (send) opens Explorer at a file; `notes:open` (send) opens or focuses Notes; `window:theme` (send) recolors the sending window's caption buttons. Pushed from main to the pages: `settings:changed` (the fields another window just saved) and `notes:changed` (Notes opened or closed); the preload's `listen` passes only the data, never the IPC event. Dropped and picked files get their full path through `webUtils.getPathForFile` in the preload.
 - Settings live in `%APPDATA%\Type Beat Beast\settings.json` (the Notes text too), owned by the main process; every value goes through `cleanSettings`. Not localStorage: that belongs to the page's address, so the dev server (port 5173, or 5174 when 5173 is busy) and the built app each had their own copy. The first launch with the file hands over the old localStorage copy once.
@@ -173,10 +173,10 @@ Pressing Run renders for real. `src/main/run.ts` keeps each run (the beat folder
 
 ## Phase 4 — YouTube
 
-- [ ] Switch the Google app from "Testing" to "In production" (Google Auth Platform → Audience) so sign-ins don't expire every 7 days
+- [ ] Switch the Google app from "Testing" to "In production" (Google Auth Platform → Audience) so sign-ins don't expire every 7 days (skipped for now, 2026-10-26: see "Google app stays in Testing" under Decisions)
 - [ ] Sign-in inside the app; keep the token safely on this PC
 - [ ] Video: cover + tagged audio → MP4 with an MP3 audio track (recipe above)
-- [ ] Title and description from the user's templates, with BPM and key filled in
+- [x] Title and description from the user's templates, with BPM and key filled in (done 2026-10-26: Settings → YouTube has the artist and the title and description templates, each with a preview for the loaded beat (or roadster). `src/shared/youtube.ts` fills them in, tested. The beat's More card has the artist, the YouTube title and the publish time for that beat only, each with a button back to Settings' value. A new project starts them over. The default publish time is the next free slot of the Schedule screen's (still demo) schedule. BeatStars' title uses the beat's artist. Tried in a test copy of the app on a collab project)
 - [ ] Upload through the YouTube API, scheduled for the next free daily slot
 - [ ] Queue view showing what's scheduled when
 - [ ] Once everything has published: move the `.flp` and the cover into the beat folder (check the moved `.flp` still finds its samples), and delete the video
@@ -201,10 +201,31 @@ Pressing Run renders for real. `src/main/run.ts` keeps each run (the beat folder
 - **BeatStars plan:** Pro, so stem uploads are available.
 - **One tagged MP3:** the same `<project> TAGGED.mp3` goes to BeatStars and into the YouTube video (user, 2026-10-19). Their older beats had separate BEATSTARS and YOUTUBE MP3s.
 - **BeatStars title:** `<Beat Name> [BUY 2, GET 1] - Rich Amiri Type Beat`, every word of the beat name starting with a capital (roadster → `Roadster [BUY 2, GET 1] - Rich Amiri Type Beat`). Over BeatStars' 60 characters: `<Beat Name> [BUY 2 GET 1] Amiri Type Beat` (user, 2026-10-20). Genre, moods, tags, description and licenses: the user sets none by hand, so the app doesn't either.
+- **Artist:** "Rich Amiri" by default (Settings), changeable for one beat in the beat details before Run (user, 2026-10-26). It goes into both titles: BeatStars' full form, and its short form uses the artist's last name ("Amiri"); YouTube's always the full name.
+- **YouTube title:** `[FREE] {artist} Type Beat - "{beatName}"`, with the beat name capitalized like BeatStars' (user, 2026-10-26). The template is changeable in Settings, and the title for one video in the beat details.
+- **YouTube description:** the user's template below, changeable in Settings only (user, 2026-10-26). `{beatStarsLink}` is the link from the BeatStars step; `{credits}` is `prod. kriko`, or `prod. kriko x welcomeCarson` for a collab (`x A x B` for two; names as the file spells them); `{key}` looks like the file names write it, `C#min` or `Cmaj`. Notify-subscribers stays YouTube's default (the user: "don't touch").
+- **YouTube tags, category and playlist:** they never change, but uploads from an app don't get YouTube Studio's upload defaults (Phase 0). So after signing in, the app copies them once from the user's latest video into Settings and sends them with every upload (user, 2026-10-26).
+- **Google app stays in "Testing"** (2026-10-26): "Publish app" first wants an app home page and a privacy-policy link on the Branding page (and uploading a logo would force Google's review). Not worth it for now, so sign-ins expire every 7 days and the app asks to sign in again. A simple privacy page later would allow publishing.
+
+  ```
+  💰 Download/Purchase | Untagged: {beatStarsLink}
+  🌐 Website: https://beatstars.com/kriko
+  📧 Email: contactkriko@gmail.com
+
+  This beat is free to use for non profit use only!
+  Commercial use is NOT allowed unless you have purchased a license.
+
+  Credits: ({credits})
+
+  Key: {key}
+  BPM: {bpm}
+
+  Buy 2 Get 1 Free (Add 3 Beats to Cart)
+  Buy 3 Get 2 Free (Add 5 Beats to Cart)
+  Buy 4 Get 3 Free (Add 7 Beats to Cart)
+  ```
+- **YouTube publish time:** the daily time in Settings (18:00 now). The beat details show the date and time for one video, the next free day at the daily time, and both can be changed (user, 2026-10-26).
 
 ## Open questions (answer when that phase starts)
 
-- [ ] Phase 4: YouTube title format (BeatStars' is in Decisions)
-- [ ] Phase 4: YouTube description template, tags, category, playlist; daily publish time and timezone
-- [ ] Phase 4: where the artist name in "X Type Beat" comes from
-- [ ] Phase 4: notify subscribers when a scheduled video goes live? (YouTube's default: yes)
+None open right now.

@@ -15,6 +15,9 @@ describe('cleanSettings', () => {
       bsShowChrome: false,
       wavBits: '32f',
       publishTime: '20:30',
+      artist: 'Ken Carson',
+      videoTitle: '{artist} Type Beat - {beatName}',
+      videoDescription: '',
       tagNames: ['Purchase your tracks today'],
       flPath: 'F:\\Program Files\\Fl Studio 21\\FL64.exe',
       outputFolder: 'D:\\Beats\\Exports',
@@ -24,7 +27,7 @@ describe('cleanSettings', () => {
   })
 
   it('drops values of the wrong shape', () => {
-    const saved = { themePref: 'blue', stems: 'yes', bsShowChrome: 1, mp3Rate: 320, publishTime: '25:00', producerName: '  ', tagNames: 'tag', flPath: 42, outputFolder: null }
+    const saved = { themePref: 'blue', stems: 'yes', bsShowChrome: 1, artist: '  ', videoTitle: ' ', videoDescription: 42, mp3Rate: 320, publishTime: '25:00', producerName: '  ', tagNames: 'tag', flPath: 42, outputFolder: null }
     expect(cleanSettings(saved)).toEqual(DEFAULT_SETTINGS)
   })
 

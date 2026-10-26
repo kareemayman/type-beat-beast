@@ -1,7 +1,11 @@
-import { MicVocal, X } from 'lucide-react'
+import { CalendarClock, MicVocal, SquarePlay, Undo2, UserRound, X } from 'lucide-react'
+import { dateTimeKey, nextFreeSlot, parseTime } from '../../../../shared/schedule'
+import { videoTitle } from '../../../../shared/youtube'
 import Card from '../../components/Card'
-import type { Beat, TagSource } from '../../lib/beat'
+import { videoValues, type Beat, type TagSource } from '../../lib/beat'
+import { demoVideos } from '../../lib/demo'
 import { mmss, secondsLeft, type Phase, type StepState } from '../../lib/pipeline'
+import { useSettings } from '../../lib/settings'
 import styles from './MoreCard.module.css'
 
 const BADGE: Record<Exclude<TagSource, 'none'>, { text: string; color: string }> = {
@@ -29,6 +33,13 @@ interface MoreCardProps {
 }
 
 export default function MoreCard({ beat, steps, phase, onChange }: MoreCardProps) {
+  const { settings } = useSettings()
+  // The video's title and time for this beat: its own, or the template's title and the next free daily slot.
+  // DEMO: the slot comes from the made-up schedule the Schedule screen shows, until YouTube sign-in.
+  const title = beat.videoTitle || videoTitle(settings.videoTitle, videoValues(beat, settings.producerName))
+  const now = new Date()
+  const time = parseTime(settings.publishTime) ?? { hours: 18, minutes: 0 }
+  const goesLive = beat.publishAt || dateTimeKey(nextFreeSlot(demoVideos(now, time), now, time))
   const elapsed = steps.reduce((sum, step) => sum + step.seconds, 0)
   const progress = (i: number) => (steps[i].status === 'done' ? 100 : steps[i].status === 'running' ? steps[i].progress : 0)
   const wavProgress = progress(0)
@@ -52,10 +63,57 @@ export default function MoreCard({ beat, steps, phase, onChange }: MoreCardProps
         </div>
       </div>
 
+      {/* For this beat only: they start from Settings, and a new project starts them over. */}
+      <div className={styles.group}>
+        <span className={styles.caption}>Artist · in both titles</span>
+        <label className={styles.tag}>
+          <UserRound size={16} strokeWidth={2.5} className={styles.icon} />
+          <input className={styles.input} value={beat.artist} aria-label="Artist" onChange={(e) => onChange({ artist: e.target.value })} />
+          {beat.artist !== settings.artist && (
+            <button className={styles.undo} title={`Back to ${settings.artist}`} aria-label="Back to the artist in Settings" onClick={() => onChange({ artist: settings.artist })}>
+              <Undo2 size={14} strokeWidth={2.75} />
+            </button>
+          )}
+        </label>
+      </div>
+
+      <div className={styles.group}>
+        <span className={styles.caption}>YouTube title</span>
+        <label className={styles.tag}>
+          <SquarePlay size={16} strokeWidth={2.5} className={styles.icon} />
+          <input className={styles.input} value={title} title={title} aria-label="YouTube title" onChange={(e) => onChange({ videoTitle: e.target.value })} />
+          {beat.videoTitle && (
+            <button className={styles.undo} title="Back to the title from Settings" aria-label="Back to the title from Settings" onClick={() => onChange({ videoTitle: '' })}>
+              <Undo2 size={14} strokeWidth={2.75} />
+            </button>
+          )}
+        </label>
+      </div>
+
+      <div className={styles.group}>
+        <span className={styles.caption}>Goes live on YouTube</span>
+        <label className={styles.tag}>
+          <CalendarClock size={16} strokeWidth={2.5} className={styles.icon} />
+          <input
+            type="datetime-local"
+            className={styles.input}
+            value={goesLive}
+            min={dateTimeKey(now)}
+            aria-label="YouTube publish time"
+            onChange={(e) => onChange({ publishAt: e.target.value })}
+          />
+          {beat.publishAt && (
+            <button className={styles.undo} title="Back to the next free day" aria-label="Back to the next free day" onClick={() => onChange({ publishAt: '' })}>
+              <Undo2 size={14} strokeWidth={2.75} />
+            </button>
+          )}
+        </label>
+      </div>
+
       <div className={styles.group}>
         <span className={styles.caption}>Tag track</span>
         <label className={styles.tag}>
-          <MicVocal size={16} strokeWidth={2.5} className={styles.mic} />
+          <MicVocal size={16} strokeWidth={2.5} className={styles.icon} />
           <select
             className={styles.select}
             value={beat.tagIndex ?? 'none'}

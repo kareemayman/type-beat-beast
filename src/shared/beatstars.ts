@@ -5,16 +5,24 @@ import type { CollabAccount } from './settings'
 // BeatStars' title box counts up to 60 characters.
 export const TITLE_LIMIT = 60
 
-// The user's titles (CLAUDE.md, "BeatStars title"): the beat name with every word capitalized, then the deal and the
-// artist, or the short form when that's over the limit. Null when even the short one is, so the user picks the title.
-export function beatStarsTitle(beatName: string): string | null {
-  const name = beatName
+// A beat name with every word starting with a capital, as both titles have it ("somethings never change" →
+// "Somethings Never Change"). The rest of each word stays as typed.
+export function capitalizeWords(name: string): string {
+  return name
     .trim()
     .split(/\s+/)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ')
-  if (!name) return null
-  const titles = [`${name} [BUY 2, GET 1] - Rich Amiri Type Beat`, `${name} [BUY 2 GET 1] Amiri Type Beat`]
+}
+
+// The user's titles (CLAUDE.md, "BeatStars title" and "Artist"): the beat name capitalized, then the deal and the
+// artist, or the short form with the artist's last name when that's over the limit. Null when even the short one
+// is, so the user picks a shorter name.
+export function beatStarsTitle(beatName: string, artist: string): string | null {
+  const name = capitalizeWords(beatName)
+  const full = artist.trim().replace(/\s+/g, ' ')
+  if (!name || !full) return null
+  const titles = [`${name} [BUY 2, GET 1] - ${full} Type Beat`, `${name} [BUY 2 GET 1] ${full.split(' ').at(-1)} Type Beat`]
   return titles.find((title) => title.length <= TITLE_LIMIT) ?? null
 }
 
