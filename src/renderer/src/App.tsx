@@ -59,7 +59,7 @@ export default function App() {
   const [mascot, setMascot] = useState<MascotKind>(() => pickMascot())
   const [burst, setBurst] = useState<Burst | null>(null)
   const [notesOpen, setNotesOpen] = useState(false)
-  const pipeline = usePipeline({ stems: beat.stems, paused: hidden })
+  const pipeline = usePipeline({ paused: hidden })
 
   // The main process says when the Notes window opens or closes, so the rail's Notes button can light up.
   useEffect(() => window.api.onNotesChanged(setNotesOpen), [])
@@ -220,7 +220,6 @@ export default function App() {
           <Schedule
             // A cooked beat already has its slot, so the next free one is for whatever comes after it.
             beatName={pipeline.phase === 'done' ? '' : beat.name}
-            mascot={mascot}
             reduceMotion={reduceMotion}
             onGoNewBeat={() => setScreen('new')}
             onGoSettings={() => setScreen('settings')}

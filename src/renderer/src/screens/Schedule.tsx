@@ -1,19 +1,15 @@
 import { type CSSProperties } from 'react'
-import { CalendarClock, CalendarPlus, CircleAlert, CircleCheck, Clock, CloudUpload, Disc3, RotateCcw, Settings, SquarePlay, type LucideIcon } from 'lucide-react'
-import { addDays, dayKey, formatTime, fromDayKey, nextFreeSlot, parseTime, scheduleFrom, slotOn, type VideoStatus } from '../../../shared/schedule'
+import { CalendarClock, CalendarPlus, CircleCheck, Clock, Disc3, RotateCcw, Settings, SquarePlay, type LucideIcon } from 'lucide-react'
+import { addDays, dayKey, formatTime, nextFreeSlot, parseTime, scheduleFrom, slotOn, type VideoStatus } from '../../../shared/schedule'
 import Card from '../components/Card'
-import Mascot, { type MascotKind } from '../components/Mascot'
 import { coverStripes } from '../lib/beat'
 import { useSettings } from '../lib/settings'
-import { useToast } from '../lib/toasts'
 import { useYouTubeSchedule } from '../lib/youtubeSchedule'
 import styles from './Schedule.module.css'
 
 const STATUS: Record<VideoStatus, { color: string; icon: LucideIcon; label: string }> = {
   live: { color: 'var(--green)', icon: CircleCheck, label: 'Live' },
   scheduled: { color: 'var(--orange)', icon: CalendarClock, label: 'Scheduled' },
-  uploading: { color: 'var(--sky)', icon: CloudUpload, label: 'Uploading' },
-  failed: { color: 'var(--rose)', icon: CircleAlert, label: 'Failed' },
 }
 
 // Two weeks of slots, starting yesterday so the last drop stays in view.
@@ -25,15 +21,13 @@ const longDay = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'sho
 
 interface ScheduleProps {
   beatName: string // the beat waiting on the New beat screen, if it isn't scheduled yet
-  mascot: MascotKind
   reduceMotion: boolean
   onGoNewBeat(): void
   onGoSettings(): void
 }
 
-export default function Schedule({ beatName, mascot, reduceMotion: rm, onGoNewBeat, onGoSettings }: ScheduleProps) {
+export default function Schedule({ beatName, reduceMotion: rm, onGoNewBeat, onGoSettings }: ScheduleProps) {
   const { settings } = useSettings()
-  const toast = useToast()
   const { schedule, reload } = useYouTubeSchedule()
 
   // Settings keeps the publish time as "HH:MM"; 18:00 is only a fallback, so a broken value can't break the screen.
@@ -45,7 +39,6 @@ export default function Schedule({ beatName, mascot, reduceMotion: rm, onGoNewBe
   const videos = schedule?.ok ? scheduleFrom(schedule.videos) : []
   const byDay = new Map(videos.map((video) => [video.day, video]))
   const next = nextFreeSlot(videos, now, time)
-  const failed = videos.filter((video) => video.status === 'failed')
   const empty = videos.every((video) => video.status === 'live')
 
   return (
@@ -117,95 +110,67 @@ export default function Schedule({ beatName, mascot, reduceMotion: rm, onGoNewBe
           </button>
         </Card>
       ) : (
-        <>
-          <ol className={styles.grid} aria-label="Daily slots">
-            {Array.from({ length: DAYS }, (_, i) => {
-              const date = addDays(now, i - 1)
-              const key = dayKey(date)
-              const video = byDay.get(key)
-              const tilt = { '--tilt': TILTS[i % TILTS.length] } as CSSProperties
-              const head = (
-                <span className={styles.padHead}>
-                  <span className={styles.weekday}>{weekday(date)}</span>
-                  <span className={styles.date}>{date.getDate()}</span>
-                  {key === today && <span className={styles.today}>TODAY</span>}
-                </span>
-              )
+        <ol className={styles.grid} aria-label="Daily slots">
+          {Array.from({ length: DAYS }, (_, i) => {
+            const date = addDays(now, i - 1)
+            const key = dayKey(date)
+            const video = byDay.get(key)
+            const tilt = { '--tilt': TILTS[i % TILTS.length] } as CSSProperties
+            const head = (
+              <span className={styles.padHead}>
+                <span className={styles.weekday}>{weekday(date)}</span>
+                <span className={styles.date}>{date.getDate()}</span>
+                {key === today && <span className={styles.today}>TODAY</span>}
+              </span>
+            )
 
-              if (video) {
-                const { color, icon: Icon, label } = STATUS[video.status]
-                return (
-                  <li key={key}>
-                    <div className={styles.pad} style={tilt}>
-                      {head}
-                      <span className={styles.thumb} style={{ background: coverStripes(video.beat) }}>
-                        {video.status === 'uploading' && (
-                          <span className={styles.upload} role="progressbar" aria-label="Upload" aria-valuenow={video.progress ?? 0}>
-                            <span style={{ transform: `scaleX(${(video.progress ?? 0) / 100})` }} />
-                          </span>
-                        )}
-                        <span className={styles.time}>{video.time ?? at}</span>
-                      </span>
-                      <span className={styles.beat}>{video.beat}</span>
-                      <span className={styles.status} style={{ background: color }}>
-                        <Icon size={13} strokeWidth={3} />
-                        <span>{label}</span>
-                      </span>
-                    </div>
-                  </li>
-                )
-              }
-
-              // The next free slot doubles as a shortcut to cook something for it.
-              if (key === dayKey(next)) {
-                return (
-                  <li key={key}>
-                    <button className={styles.pad} data-kind="next" style={tilt} onClick={onGoNewBeat}>
-                      {head}
-                      <span className={styles.nextBody}>
-                        <CalendarPlus size={24} strokeWidth={2.5} />
-                        <span className={styles.nextTitle}>Next free!</span>
-                        <span className={styles.nextSub}>{beatName ? `${beatName} lands here` : 'Your next beat lands here'}</span>
-                      </span>
-                    </button>
-                  </li>
-                )
-              }
-
-              // A day whose slot has gone by with nothing on it.
-              const gone = slotOn(date, time) <= now
+            if (video) {
+              const { color, icon: Icon, label } = STATUS[video.status]
               return (
                 <li key={key}>
-                  <div className={styles.pad} data-kind={gone ? 'gone' : 'free'}>
+                  <div className={styles.pad} style={tilt}>
                     {head}
-                    <span className={styles.freeText}>{gone ? 'No drop' : `Free · ${at}`}</span>
+                    <span className={styles.thumb} style={{ background: coverStripes(video.beat) }}>
+                      <span className={styles.time}>{video.time ?? at}</span>
+                    </span>
+                    <span className={styles.beat}>{video.beat}</span>
+                    <span className={styles.status} style={{ background: color }}>
+                      <Icon size={13} strokeWidth={3} />
+                      <span>{label}</span>
+                    </span>
                   </div>
                 </li>
               )
-            })}
-          </ol>
+            }
 
-          {failed.map((video) => (
-            <Card key={video.day} className={styles.failed}>
-              <span className={styles.failMascot}>
-                <Mascot kind={mascot} mood="fail" size={68} reduceMotion={rm} />
-                <span className={styles.failBadge}>
-                  <CircleAlert size={14} strokeWidth={3} />
-                </span>
-              </span>
-              <div className={styles.failText}>
-                <div className={styles.failTitle}>
-                  {video.beat} didn't upload ({longDay(fromDayKey(video.day))})
+            // The next free slot doubles as a shortcut to cook something for it.
+            if (key === dayKey(next)) {
+              return (
+                <li key={key}>
+                  <button className={styles.pad} data-kind="next" style={tilt} onClick={onGoNewBeat}>
+                    {head}
+                    <span className={styles.nextBody}>
+                      <CalendarPlus size={24} strokeWidth={2.5} />
+                      <span className={styles.nextTitle}>Next free!</span>
+                      <span className={styles.nextSub}>{beatName ? `${beatName} lands here` : 'Your next beat lands here'}</span>
+                    </span>
+                  </button>
+                </li>
+              )
+            }
+
+            // A day whose slot has gone by with nothing on it.
+            const gone = slotOn(date, time) <= now
+            return (
+              <li key={key}>
+                <div className={styles.pad} data-kind={gone ? 'gone' : 'free'}>
+                  {head}
+                  <span className={styles.freeText}>{gone ? 'No drop' : `Free · ${at}`}</span>
                 </div>
-                <div className={styles.failNote}>{video.error ?? 'The upload failed.'}</div>
-              </div>
-              <button className={styles.button} onClick={() => toast('info', 'Demo: retrying comes with the YouTube step.')}>
-                <RotateCcw size={16} strokeWidth={2.5} />
-                Retry upload
-              </button>
-            </Card>
-          ))}
-        </>
+              </li>
+            )
+          })}
+        </ol>
       )}
     </div>
   )

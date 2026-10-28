@@ -3,7 +3,7 @@ import { AudioWaveform, CalendarClock, Clapperboard, Music2, Package, Sparkles, 
 import type { Collab, Done, RealStep, RunRequest, StepResult } from '../../../shared/api'
 import { forgetSchedule } from './youtubeSchedule'
 
-// Every step is real: the main process does it (src/main/run.ts), and the page shows it as it goes.
+// The main process does every step (src/main/run.ts); the page shows them as they go.
 
 export type StepId = 'wav' | 'mp3' | 'rar' | 'bs' | 'ytv' | 'yts' | 'tidy'
 export type StepStatus = 'queued' | 'running' | 'needs' | 'done' | 'failed' | 'skipped'
@@ -11,53 +11,47 @@ export type Phase = 'idle' | 'running' | 'needs' | 'failed' | 'done'
 
 export interface StepState {
   status: StepStatus
-  progress: number // 0–100; for a real step, an estimate until it finishes
+  progress: number // 0–100; an estimate until the step finishes
   seconds: number // time spent so far
   startedAt: number | null
-  log?: string[] // what a real step did, from the main process
-  error?: string // why a real step failed
+  log?: string[] // what the step did, from the main process
+  error?: string // why the step failed
   approved?: boolean // BeatStars: the user OK'd the draft, so the step is publishing it
   collabs?: Collab[] // BeatStars: the accounts it picked as collaborators, for the review
   publishAt?: string // YouTube: when the video goes live, an ISO time
+  flp?: string // Tidy up: where the .flp is now (the beat folder, unless it had to stay where it was)
 }
 
+// What a step's headline knows about the beat.
 export interface LogContext {
-  name: string
-  base: string // project file name without .flp
   tagTrack: string // "track 11", or "" when the beat has no tag
-  stems: string[] // mixer tracks that become stems
-  quality: { wav: string; mp3: string }
 }
 
 export interface StepDef {
   id: StepId
   short: string
   icon: LucideIcon
-  real: boolean // done by the main process; otherwise simulated here
   running(ctx: LogContext, step: StepState): string // headline while it runs
   needs?: string // headline while it waits for the user
-  failed?: string // headline when a simulated step fails
   seconds: number // about how long it takes, for the progress estimate and the time left
-  demoTicks?: number // simulated steps: how many 250 ms ticks they take
-  log?(ctx: LogContext): string[] // simulated steps: made-up log lines
 }
 
 export const STEPS: StepDef[] = [
-  { id: 'wav', short: 'WAV + stems', icon: AudioWaveform, real: true, seconds: 45, running: () => 'Cooking the stems…' },
+  { id: 'wav', short: 'WAV + stems', icon: AudioWaveform, seconds: 45, running: () => 'Cooking the stems…' },
   {
-    id: 'mp3', short: 'Tagged MP3', icon: Music2, real: true, seconds: 40,
+    id: 'mp3', short: 'Tagged MP3', icon: Music2, seconds: 40,
     running: (c) => (c.tagTrack ? `Bouncing the 808s… tag on ${c.tagTrack}` : 'Bouncing the 808s…'),
   },
-  { id: 'rar', short: 'Pack stems', icon: Package, real: true, seconds: 15, running: () => 'Wrapping the stems for delivery' },
+  { id: 'rar', short: 'Pack stems', icon: Package, seconds: 15, running: () => 'Wrapping the stems for delivery' },
   // Filled in first, then it waits for the user's OK ("needs"); once OK'd, the same step publishes.
   {
-    id: 'bs', short: 'BeatStars', icon: Store, real: true, seconds: 150,
+    id: 'bs', short: 'BeatStars', icon: Store, seconds: 150,
     running: (_ctx, step) => (step.approved ? 'Publishing on BeatStars…' : 'Filling in BeatStars…'),
     needs: 'Your turn: check BeatStars before it goes live',
   },
-  { id: 'ytv', short: 'YouTube video', icon: Clapperboard, real: true, seconds: 6, running: () => 'Pressing the video…' },
-  { id: 'yts', short: 'Schedule', icon: CalendarClock, real: true, seconds: 20, running: () => 'Uploading to YouTube…' },
-  { id: 'tidy', short: 'Tidy up', icon: Sparkles, real: true, seconds: 1, running: () => 'Sweeping up…' },
+  { id: 'ytv', short: 'YouTube video', icon: Clapperboard, seconds: 6, running: () => 'Pressing the video…' },
+  { id: 'yts', short: 'Schedule', icon: CalendarClock, seconds: 20, running: () => 'Uploading to YouTube…' },
+  { id: 'tidy', short: 'Tidy up', icon: Sparkles, seconds: 1, running: () => 'Sweeping up…' },
 ]
 
 const queued = (): StepState => ({ status: 'queued', progress: 0, seconds: 0, startedAt: null })
@@ -81,8 +75,8 @@ export function currentStep(steps: StepState[]): number {
 }
 
 type Action =
-  | { type: 'run' | 'tick' | 'approve' | 'retry' | 'reset'; now: number; stems: boolean }
-  | { type: 'finish'; index: number; log: string[]; collabs?: Collab[]; publishAt?: string; now: number; stems: boolean }
+  | { type: 'run' | 'tick' | 'approve' | 'retry' | 'reset'; now: number }
+  | { type: 'finish'; index: number; log: string[]; collabs?: Collab[]; publishAt?: string; flp?: string; now: number; stems: boolean }
   | { type: 'fail'; index: number; error: string }
 
 // "Pack stems" shows as skipped ahead of time when stems are off.
@@ -102,7 +96,7 @@ function reducer(steps: StepState[], action: Action): StepState[] {
   if (action.type === 'reset') return STEPS.map(queued)
   if (action.type === 'run') return STEPS.map((_, i) => (i === 0 ? running(action.now) : queued()))
 
-  // A real step's answer from the main process. One for a step that isn't running any more (stopped) is dropped.
+  // A step's answer from the main process. One for a step that isn't running any more (stopped) is dropped.
   if (action.type === 'finish' || action.type === 'fail') {
     const step = steps[action.index]
     if (step.status !== 'running') return steps
@@ -118,27 +112,17 @@ function reducer(steps: StepState[], action: Action): StepState[] {
     }
     // Publishing adds its lines to the fill-in's.
     const log = step.approved ? [...(step.log ?? []), ...action.log] : action.log
-    next[action.index] = { ...step, status: 'done', progress: 100, seconds, log, publishAt: action.publishAt }
+    next[action.index] = { ...step, status: 'done', progress: 100, seconds, log, publishAt: action.publishAt, flp: action.flp }
     startAfter(next, action.index, action.now, action.stems)
     return next
   }
 
+  // A step only reports when it ends; meanwhile its bar creeps toward 95% at the expected pace.
   if (action.type === 'tick') {
     const i = steps.findIndex((s) => s.status === 'running')
     if (i < 0) return steps
-    const def = STEPS[i]
-    // A real step only reports when it ends; meanwhile its bar creeps toward 95% at the expected pace.
-    if (def.real) {
-      const seconds = (action.now - (steps[i].startedAt ?? action.now)) / 1000
-      next[i] = { ...steps[i], seconds, progress: Math.min(95, (seconds / def.seconds) * 100) }
-      return next
-    }
-    const ticks = def.demoTicks ?? 1
-    const step = { ...steps[i], progress: Math.min(100, steps[i].progress + 100 / ticks), seconds: steps[i].seconds + def.seconds / ticks }
-    next[i] = step
-    if (step.progress < 100) return next
-    next[i] = { ...step, status: 'done' }
-    startAfter(next, i, action.now, action.stems)
+    const seconds = (action.now - (steps[i].startedAt ?? action.now)) / 1000
+    next[i] = { ...steps[i], seconds, progress: Math.min(95, (seconds / STEPS[i].seconds) * 100) }
     return next
   }
 
@@ -168,7 +152,7 @@ export interface Pipeline {
   showBeatStars(): Promise<Done> // "Open in browser" on the review
 }
 
-export function usePipeline({ stems, paused }: { stems: boolean; paused: boolean }): Pipeline {
+export function usePipeline({ paused }: { paused: boolean }): Pipeline {
   const [steps, dispatch] = useReducer(reducer, undefined, () => STEPS.map(queued))
   const phase = phaseOf(steps)
   const request = useRef<RunRequest | null>(null) // what the current run is for
@@ -176,18 +160,18 @@ export function usePipeline({ stems, paused }: { stems: boolean; paused: boolean
   const generation = useRef(0) // goes up with each Run and Stop, so answers meant for an earlier run are dropped
   const handedOver = useRef('') // the last step start sent to the main process (React may run an effect twice)
 
-  // Four times a second: progress for the running step, real or simulated. It pauses while the window is
-  // hidden; a real step keeps going in the main process and its time catches up.
+  // Four times a second: progress for the running step. It pauses while the window is hidden; the step keeps going
+  // in the main process, and its time catches up.
   useEffect(() => {
     if (phase !== 'running' || paused) return
-    const timer = setInterval(() => dispatch({ type: 'tick', now: Date.now(), stems }), 250)
+    const timer = setInterval(() => dispatch({ type: 'tick', now: Date.now() }), 250)
     return () => clearInterval(timer)
-  }, [phase, paused, stems])
+  }, [phase, paused])
 
-  // When a real step starts, the main process does it, starting the run first if needed. Its answer finishes or
-  // fails the step.
+  // When a step starts, the main process does it, starting the run first if needed. Its answer finishes or fails
+  // the step.
   const index = steps.findIndex((s) => s.status === 'running')
-  const startKey = index >= 0 && STEPS[index].real ? `${index}@${steps[index].startedAt}` : ''
+  const startKey = index >= 0 ? `${index}@${steps[index].startedAt}` : ''
   // What the main process does for it: the step itself, or "publish" once the user has OK'd BeatStars.
   const realStep: RealStep | null = startKey ? (steps[index].approved ? 'publish' : (STEPS[index].id as RealStep)) : null
   useEffect(() => {
@@ -208,7 +192,7 @@ export function usePipeline({ stems, paused }: { stems: boolean; paused: boolean
       if (result.ok && realStep === 'yts') forgetSchedule() // the Schedule screen shows the new video
       dispatch(
         result.ok
-          ? { type: 'finish', index, log: result.log, collabs: result.collabs, publishAt: result.publishAt, now: Date.now(), stems: runRequest.stems }
+          ? { type: 'finish', index, log: result.log, collabs: result.collabs, publishAt: result.publishAt, flp: result.flp, now: Date.now(), stems: runRequest.stems }
           : { type: 'fail', index, error: result.error },
       )
     })()
@@ -228,13 +212,13 @@ export function usePipeline({ stems, paused }: { stems: boolean; paused: boolean
     run: (runRequest) => {
       stop()
       request.current = runRequest
-      dispatch({ type: 'run', now: Date.now(), stems })
+      dispatch({ type: 'run', now: Date.now() })
     },
-    approve: () => dispatch({ type: 'approve', now: Date.now(), stems }),
-    retry: () => dispatch({ type: 'retry', now: Date.now(), stems }),
+    approve: () => dispatch({ type: 'approve', now: Date.now() }),
+    retry: () => dispatch({ type: 'retry', now: Date.now() }),
     reset: () => {
       stop()
-      dispatch({ type: 'reset', now: Date.now(), stems })
+      dispatch({ type: 'reset', now: Date.now() })
     },
     showBeatStars: () => (runId.current ? window.api.showBeatStars(runId.current) : Promise.resolve({ ok: false, error: "There's no BeatStars draft yet." })),
   }

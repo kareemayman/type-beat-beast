@@ -12,11 +12,11 @@ import type { MixerTrack } from '../shared/project'
 import { parseTime, scheduleFrom, uploadSlot } from '../shared/schedule'
 import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
 import { beatValues, videoDescription, videoTextProblem, videoTitle } from '../shared/youtube'
-import { beatFiles, createBeatFolder, type BeatFiles } from './beatFolder'
+import { beatFiles, createBeatFolder, moveInto, type BeatFiles, type Moved } from './beatFolder'
 import { completeTrack, fillInTrack, firstLine, openDraft, publishTrack, type Draft, type TrackUpload } from './beatstarsUpload'
 import { openUploadBrowser, type UploadBrowser } from './browser'
 import { findFlStudio } from './flStudio'
-import { readProject } from './project'
+import { readProject, samplesNextTo } from './project'
 import { renderTagged, renderUntagged, type RenderJob } from './render'
 import { loadSettings } from './settings'
 import { findPacker, packStems, stemNames, type Stem } from './stems'
@@ -38,6 +38,7 @@ interface Run {
   link: string | null // the beat's BeatStars link, from its confirmation, for the YouTube description
   video: string | null // the YouTube video, in the work folder, until the run's temporary files go
   uploaded: { id: string; publishAt: string; playlists: string[] } | null // on YouTube, and the playlists it's in so far
+  flp: string | null // where the .flp is once the run is tidied: in the beat folder, unless it had to stay
   busy: Promise<unknown> | null // the step in progress
 }
 
@@ -84,6 +85,7 @@ export async function startRun(request: RunRequest, backupFile: string): Promise
     link: null,
     video: null,
     uploaded: null,
+    flp: null,
     busy: null,
     job: {
       flPath: fl.path,
@@ -107,10 +109,11 @@ export async function runStep(id: string, step: RealStep): Promise<StepResult> {
     run.busy = STEPS[step](run)
     const log = (await run.busy) as string[]
     // BeatStars' answer also says which accounts it picked as collaborators, for the review; YouTube's, when the video
-    // goes live.
+    // goes live; tidying's, where the .flp is now.
     const collabs = step === 'bs' ? run.bs?.draft.collabs : undefined
     const publishAt = step === 'yts' ? run.uploaded?.publishAt : undefined
-    return { ok: true, log, ...(collabs && { collabs }), ...(publishAt && { publishAt }) }
+    const flp = step === 'tidy' ? run.flp : null
+    return { ok: true, log, ...(collabs && { collabs }), ...(publishAt && { publishAt }), ...(flp && { flp }) }
   } catch (error) {
     return { ok: false, error: run.abort.signal.aborted ? 'Stopped.' : error instanceof Error ? error.message : String(error) }
   } finally {
@@ -291,13 +294,26 @@ const STEPS: Record<RealStep, (run: Run) => Promise<string[]>> = {
     return [...log, `Goes live ${goesLive(uploaded.publishAt)}`, `In YouTube Studio: https://studio.youtube.com/video/${uploaded.id}/edit`]
   },
 
-  // The end of the run: its temporary files go, the video with them. The .flp and the cover move into the beat folder
-  // in a later step of the plan.
+  // Everything is out, so the .flp and the cover join the beat folder, the way the user files a finished beat.
+  // Anything in the way leaves that file where it is, and the log says why. The run's temporary files go, the video
+  // with them.
   async tidy(run) {
     await run.bs?.browser?.close().catch(() => {})
+    const { project, cover } = run.request
+    const lost = await samplesNextTo(project).catch(() => [])
+    const flp = lost.length ? null : await moveInto(project, run.files.folder)
+    const art = await moveInto(cover, run.files.folder)
+    run.flp = flp && 'path' in flp ? flp.path : project
     await rm(run.job.work, { recursive: true, force: true })
     runs.delete(run.id)
-    return ['Cleared the temporary files', `Everything is in ${run.files.folder}`, 'The .flp and cover stay where they are for now']
+    return [
+      flp
+        ? movedLine(flp, basename(project))
+        : `${basename(project)} stays where it is: FL finds ${lost.join(', ')} next to it, and a move would lose ${lost.length > 1 ? 'them' : 'it'}`,
+      movedLine(art, basename(cover)),
+      'Cleared the temporary files, the video too',
+      `The beat folder: ${run.files.folder}`,
+    ]
   },
 }
 
@@ -330,6 +346,22 @@ function trackUpload(run: Run, settings: Settings): TrackUpload {
     stems: stems ? (run.archive ?? run.files.stems) : null,
     freeDownload: settings.freeDownload,
     collabs: run.request.collabs.map((name) => ({ name, account: collabAccountFor(name, settings.collabAccounts) })),
+  }
+}
+
+// The tidy step's line for the .flp or the cover.
+function movedLine(moved: Moved, name: string): string {
+  switch (moved.status) {
+    case 'moved':
+      return `Moved ${name} into the beat folder`
+    case 'there':
+      return `${name} was in the beat folder already`
+    case 'taken':
+      return `${name} stays where it is: the beat folder already has a file by that name`
+    case 'gone':
+      return `Couldn't find ${name} where it was, so it's not in the beat folder`
+    case 'failed':
+      return `Couldn't move ${name} (${moved.error}), so it stays where it is`
   }
 }
 

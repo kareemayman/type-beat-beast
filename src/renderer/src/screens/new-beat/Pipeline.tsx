@@ -72,7 +72,7 @@ export default function Pipeline(props: PipelineProps) {
   const headline =
     phase === 'running' ? STEPS[current].running(ctx, steps[current])
     : phase === 'needs' ? STEPS[current].needs
-    : phase === 'failed' ? (steps[current].error ?? STEPS[current].failed)
+    : phase === 'failed' ? (steps[current].error ?? 'Something went wrong.')
     : phase === 'done' ? (live ? `Done. Live on BeatStars, and on YouTube ${liveAt(live)}.` : 'Every step done.')
     : name ? 'Ready when you are. Hit Run.'
     : 'Drop a project and hit Run.'

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { Activity, CircleAlert, CircleCheck, CloudUpload, Disc3, FolderOpen, Hand, type LucideIcon } from 'lucide-react'
+import { Activity, CircleAlert, CircleCheck, Disc3, FolderOpen, Hand, type LucideIcon } from 'lucide-react'
 import { addDays, dayKey, formatTime, fromDayKey, parseTime, type ScheduledVideo } from '../../../shared/schedule'
 import { coverStripes, type Beat } from '../lib/beat'
 import { demoRuns, demoVideos } from '../lib/demo'
@@ -13,6 +13,7 @@ type Dot = 'done' | 'running' | 'needs' | 'failed' | 'empty'
 const DOT_COLOR: Record<Dot, string> = { done: 'var(--green)', running: 'var(--orange)', needs: 'var(--sky)', failed: 'var(--rose)', empty: 'var(--card2)' }
 const STEP_DOT: Record<StepStatus, Dot> = { done: 'done', running: 'running', needs: 'needs', failed: 'failed', queued: 'empty', skipped: 'empty' }
 const UPLOAD_STEP = STEPS.findIndex((step) => step.id === 'yts')
+const TIDY_STEP = STEPS.findIndex((step) => step.id === 'tidy')
 
 interface Result {
   color: string
@@ -43,21 +44,10 @@ function when(date: Date, now: Date): string {
   return `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(date)}`
 }
 
-// What became of a run once it left the app: its video's place on the schedule. Everything before the
-// YouTube upload went through either way.
-function videoResult(video: ScheduledVideo | undefined, at: string): Pick<Row, 'result' | 'dots'> {
-  const stuck = (dot: Dot) => STEPS.map((_, i): Dot => (i < UPLOAD_STEP ? 'done' : i === UPLOAD_STEP ? dot : 'empty'))
-  const done = STEPS.map((): Dot => 'done')
-  switch (video?.status) {
-    case 'live':
-      return { result: { color: 'var(--green)', icon: CircleCheck, label: 'Live on YouTube' }, dots: done }
-    case 'uploading':
-      return { result: { color: 'var(--sky)', icon: CloudUpload, label: 'Uploading' }, dots: stuck('needs') }
-    case 'failed':
-      return { result: { color: 'var(--rose)', icon: CircleAlert, label: 'Upload failed' }, dots: stuck('failed') }
-    default:
-      return { result: { color: 'var(--green)', icon: CircleCheck, label: video ? `Scheduled · ${weekday(fromDayKey(video.day))} ${at}` : 'Done' }, dots: done }
-  }
+// What became of a run once it left the app: its video's place on the schedule.
+function videoResult(video: ScheduledVideo | undefined, at: string): Result {
+  if (video?.status === 'live') return { color: 'var(--green)', icon: CircleCheck, label: 'Live on YouTube' }
+  return { color: 'var(--green)', icon: CircleCheck, label: video ? `Scheduled · ${weekday(fromDayKey(video.day))} ${at}` : 'Done' }
 }
 
 interface HistoryProps {
@@ -95,7 +85,8 @@ export default function History({ beat, pipeline }: HistoryProps) {
       art: beat.cover ? `center / cover no-repeat url("${beat.cover.url}")` : coverStripes(beat.name || beat.fileName),
       dots: steps.map((step, i) => STEP_DOT[displayStatus(step, i, beat.stems)]),
       result: result[phase],
-      onOpen: () => window.api.showInFolder(beat.path),
+      // Once tidied, the .flp is in the beat folder.
+      onOpen: () => window.api.showInFolder(steps[TIDY_STEP].flp ?? beat.path),
     })
   }
 
@@ -107,7 +98,8 @@ export default function History({ beat, pipeline }: HistoryProps) {
       when: when(run.cookedAt, now),
       seconds: run.seconds,
       art: coverStripes(run.beat),
-      ...videoResult(
+      dots: STEPS.map((): Dot => 'done'),
+      result: videoResult(
         videos.find((video) => video.beat === run.beat),
         at,
       ),

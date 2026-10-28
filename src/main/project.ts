@@ -1,11 +1,12 @@
-// Reads FL Studio projects without changing them (the beat info in the file name, the mixer tracks), and writes
-// copies with the tag track switched on or off for rendering.
-import { readFile, stat, writeFile } from 'node:fs/promises'
-import { basename, resolve } from 'node:path'
+// Reads FL Studio projects without changing them (the beat info in the file name, the mixer tracks, the samples),
+// and writes copies with the tag track switched on or off for rendering.
+import { access, readFile, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { parseBeatName } from '../shared/parseBeatName'
 import type { MixerTrack, ReadProjectResult } from '../shared/project'
 
 // An .flp is a list of events; these are the ones the app needs (see CLAUDE.md, "Project file (.flp) format").
+const EVENT_SAMPLE_PATH = 196
 const EVENT_FL_VERSION = 199
 const EVENT_TRACK_NAME = 204
 const EVENT_TRACK_FLAGS = 236
@@ -99,6 +100,25 @@ function readMixerTracks(buf: Buffer, events: FlpEvent[]): MixerTrack[] {
   return tracksInFile(buf, events)
     .filter((track) => track.index >= 1 && track.index <= 125 && track.name)
     .map(({ index, name, flags }) => ({ index, name, muted: !(flags & TRACK_ON) }))
+}
+
+const exists = (path: string) => access(path).then(() => true, () => false)
+
+// The samples FL only finds because they sit next to the .flp, which moving it to another folder would lose. FL saves
+// each channel's sample (samplers, audio clips) as a full path, or as one into its own folders starting with a
+// placeholder like %FLStudioFactoryData%. When the saved path doesn't lead to the file, FL looks for it in the
+// project's folder, as with a project a collab sent over. (Plugins keep their own paths; those aren't checked.)
+export async function samplesNextTo(project: string): Promise<string[]> {
+  const buf = await readFile(project)
+  const folder = dirname(project)
+  const tied = new Set<string>()
+  for (const event of readEvents(buf)) {
+    if (event.id !== EVENT_SAMPLE_PATH) continue
+    const sample = buf.toString('utf16le', event.at, event.at + event.size).replace(/\0+$/, '')
+    if (!sample || sample.startsWith('%') || (isAbsolute(sample) && (await exists(sample)))) continue
+    if (await exists(isAbsolute(sample) ? join(folder, basename(sample)) : resolve(folder, sample))) tied.add(basename(sample))
+  }
+  return [...tied]
 }
 
 // The tag track's state in a project copy: muted for the untagged WAV and stems, on for the tagged MP3.

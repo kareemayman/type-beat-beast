@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, parse } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { beatFiles, createBeatFolder, safeName } from './beatFolder'
+import { beatFiles, createBeatFolder, moveInto, safeName } from './beatFolder'
 
 describe('beatFiles', () => {
   it('puts a solo beat in a folder named after it, next to the .flp', () => {
@@ -82,5 +82,59 @@ describe('safeName', () => {
     expect(safeName('con')).toBe('con_')
     expect(safeName('COM1')).toBe('COM1_')
     expect(safeName('console')).toBe('console')
+  })
+})
+
+describe('moveInto', () => {
+  const folders: string[] = []
+  afterAll(() => folders.forEach((folder) => rmSync(folder, { recursive: true, force: true })))
+  // A month folder holding the project, with its beat folder made. `under` puts it somewhere other than temp.
+  function month(under = tmpdir()): { project: string; beat: string } {
+    const dir = mkdtempSync(join(under, 'tbb-'))
+    folders.push(dir)
+    const project = join(dir, 'flowers - 140 Em.flp')
+    writeFileSync(project, 'flp')
+    mkdirSync(join(dir, 'flowers'))
+    return { project, beat: join(dir, 'flowers') }
+  }
+
+  it('moves a file into the folder under its own name', async () => {
+    const { project, beat } = month()
+    expect(await moveInto(project, beat)).toEqual({ status: 'moved', path: join(beat, 'flowers - 140 Em.flp') })
+    expect(existsSync(project)).toBe(false)
+    expect(readFileSync(join(beat, 'flowers - 140 Em.flp'), 'utf8')).toBe('flp')
+  })
+
+  it('leaves a file that is already in the folder', async () => {
+    const { beat } = month()
+    writeFileSync(join(beat, 'Rich amiri.jpg'), 'cover')
+    expect(await moveInto(join(beat, 'Rich amiri.jpg'), beat)).toEqual({ status: 'there', path: join(beat, 'Rich amiri.jpg') })
+  })
+
+  it('never replaces a file by the same name in the folder', async () => {
+    const { project, beat } = month()
+    writeFileSync(join(beat, 'flowers - 140 Em.flp'), 'an older save')
+    expect(await moveInto(project, beat)).toEqual({ status: 'taken' })
+    expect(readFileSync(project, 'utf8')).toBe('flp')
+    expect(readFileSync(join(beat, 'flowers - 140 Em.flp'), 'utf8')).toBe('an older save')
+  })
+
+  it('counts a file an earlier try moved as moved, and says when it is nowhere', async () => {
+    const { project, beat } = month()
+    await moveInto(project, beat)
+    expect(await moveInto(project, beat)).toEqual({ status: 'moved', path: join(beat, 'flowers - 140 Em.flp') })
+    expect(await moveInto(join(beat, '..', 'gone.jpg'), beat)).toEqual({ status: 'gone' })
+  })
+
+  // A cover from Downloads (C:) going into a beat folder on F: can't simply be renamed. Only runs where temp and the
+  // repo are on different drives; the other side goes in node_modules, which git ignores.
+  const otherDrive = parse(tmpdir()).root.toLowerCase() !== parse(process.cwd()).root.toLowerCase()
+  it.runIf(otherDrive)('moves a file to another drive', async () => {
+    const { beat } = month(join(process.cwd(), 'node_modules'))
+    const cover = join(month().beat, 'Rich amiri (1).jpg')
+    writeFileSync(cover, 'cover')
+    expect(await moveInto(cover, beat)).toEqual({ status: 'moved', path: join(beat, 'Rich amiri (1).jpg') })
+    expect(existsSync(cover)).toBe(false)
+    expect(readFileSync(join(beat, 'Rich amiri (1).jpg'), 'utf8')).toBe('cover')
   })
 })

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { copyProject, readProject } from './project'
+import { copyProject, readProject, samplesNextTo } from './project'
 
 // Every test project goes in a fresh temp folder; they're all deleted at the end.
 const tempFolders: string[] = []
@@ -172,5 +172,35 @@ describe('copyProject', () => {
     expect(changedBytes(before, readFileSync(muted)) + changedBytes(before, readFileSync(on))).toBe(1)
     expect(readFileSync(source).equals(before)).toBe(true)
     console.log(`Switched track ${tag.index} "${tag.name}" (muted in the original: ${tag.muted})`)
+  })
+})
+
+describe('samplesNextTo', () => {
+  it("lists the samples FL only finds next to the .flp, and leaves out FL's own and ones whose saved path still works", async () => {
+    const folder = tempFolder()
+    const library = tempFolder()
+    for (const sample of ['vocal.wav', 'chop.wav']) writeFileSync(join(folder, sample), 'next to the project')
+    writeFileSync(join(library, 'kick.wav'), 'in the sample library')
+    const path = join(folder, 'kriko x welcomeCarson - ozempic - 132 Fmin.flp')
+    writeFileSync(
+      path,
+      flp([
+        text(196, 'C:\\Users\\carson\\Desktop\\ozempic\\vocal.wav', 'utf16le'), // saved on the collab's PC
+        text(196, join(library, 'kick.wav'), 'utf16le'),
+        text(196, '%FLStudioFactoryData%\\Data\\Patches\\Packs\\Drums\\Kicks\\Kick.wav', 'utf16le'),
+        text(196, 'chop.wav', 'utf16le'), // saved relative to the project
+        text(196, 'C:\\Users\\carson\\Desktop\\gone.wav', 'utf16le'), // lost already, wherever the .flp is
+        text(196, 'C:\\Users\\carson\\Desktop\\ozempic\\vocal.wav', 'utf16le'), // a second channel with the same sample
+        ...track('Kick'),
+      ]),
+    )
+    expect(await samplesNextTo(path)).toEqual(['vocal.wav', 'chop.wav'])
+  })
+
+  it('finds nothing in a project whose samples all have full paths', async () => {
+    const library = tempFolder()
+    writeFileSync(join(library, 'kick.wav'), 'in the sample library')
+    const path = writeProject('flowers - 140 Em.flp', flp([text(196, join(library, 'kick.wav'), 'utf16le'), ...track('Kick')]))
+    expect(await samplesNextTo(path)).toEqual([])
   })
 })

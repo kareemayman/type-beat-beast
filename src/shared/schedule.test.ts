@@ -63,10 +63,6 @@ describe('nextFreeSlot', () => {
     expect(nextFreeSlot(videos, october(18, 9), SIX_PM)).toEqual(october(20, 18))
   })
 
-  it('keeps the day of a failed upload for its retry', () => {
-    expect(nextFreeSlot([booked('2026-10-18', 'failed')], october(18, 9), SIX_PM)).toEqual(october(19, 18))
-  })
-
   it('ignores videos from past days', () => {
     expect(nextFreeSlot([booked('2026-10-17', 'live')], october(18, 9), SIX_PM)).toEqual(october(18, 18))
   })

@@ -1,15 +1,13 @@
 // The daily YouTube slots: one video a day at the publish time, in local time. The Schedule screen shows
 // them, and the YouTube step (Phase 4) books each new video into the next free one.
 
-export type VideoStatus = 'live' | 'scheduled' | 'uploading' | 'failed'
+export type VideoStatus = 'live' | 'scheduled'
 
 export interface ScheduledVideo {
   beat: string
   day: string // the day it goes out, "YYYY-MM-DD" in local time
   time?: string // when on that day, "HH:MM" local time (the daily time when it isn't known)
   status: VideoStatus
-  progress?: number // 0–100 while it uploads
-  error?: string // why it failed
 }
 
 // A video on the user's channel, as the main process reads it from YouTube: live, or scheduled to go live.
@@ -17,7 +15,7 @@ export interface ChannelVideo {
   id: string
   title: string
   at: string // when it went or goes live, as YouTube gives it (an ISO time, UTC)
-  status: 'live' | 'scheduled'
+  status: VideoStatus
 }
 
 // The channel's videos as the Schedule screen's days: each on the day and at the time (local) it went or goes live.
@@ -88,8 +86,7 @@ export function uploadSlot(picked: string, videos: ScheduledVideo[], now: Date, 
   return { at: nextFreeSlot(videos, soon, time), moved: chosen !== null }
 }
 
-// The first slot that's still ahead and has no video on its day. A failed upload keeps its day, so its
-// retry can still go out then.
+// The first slot that's still ahead and has no video on its day.
 export function nextFreeSlot(videos: ScheduledVideo[], now: Date, time: Time): Date {
   const taken = new Set(videos.map((video) => video.day))
   // Each video fills one day, so a free one turns up within videos.length + 2 days.

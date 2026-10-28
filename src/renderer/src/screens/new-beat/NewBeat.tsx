@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { ChevronUp, Plus } from 'lucide-react'
 import type { MascotKind } from '../../components/Mascot'
 import { beatFromProject, guessTag, tagTrack, type Beat } from '../../lib/beat'
 import { STEPS, type LogContext, type Pipeline as PipelineState } from '../../lib/pipeline'
-import { qualityLabel, useSettings, type Settings } from '../../lib/settings'
+import { qualityLabel, useSettings } from '../../lib/settings'
 import { useToast } from '../../lib/toasts'
 import BeatCard from './BeatCard'
 import DropCard from './DropCard'
@@ -29,25 +29,14 @@ interface NewBeatProps {
   onGoSettings(): void
 }
 
-function logContext(beat: Beat, settings: Settings): LogContext {
-  const tag = tagTrack(beat)
-  return {
-    name: beat.name || 'beat',
-    base: beat.fileName.replace(/\.flp$/i, '') || beat.name || 'beat',
-    tagTrack: tag ? `track ${tag.index}` : '',
-    // FL leaves muted mixer tracks out of a split render, and the tag gets muted, so neither becomes a stem.
-    stems: beat.tracks.filter((track) => !track.muted && track.index !== beat.tagIndex).map((track) => track.name),
-    quality: { wav: settings.wavBits === '32f' ? '32-bit float' : `${settings.wavBits}-bit`, mp3: `${settings.mp3Rate} kbps` },
-  }
-}
-
 export default function NewBeat({ beat, setBeat, pipeline, onRun, onNewBeat, onStop, onPublish, mascot, producerMode, reduceMotion, onGoSettings }: NewBeatProps) {
   const { settings } = useSettings()
   const toast = useToast()
   const [moreOpen, setMoreOpen] = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
   const { steps, phase, current } = pipeline
-  const ctx = useMemo(() => logContext(beat, settings), [beat, settings])
+  const tag = tagTrack(beat)
+  const ctx: LogContext = { tagTrack: tag ? `track ${tag.index}` : '' }
 
   // When the run moves on, the log goes back to following the step that's happening.
   useEffect(() => setSelected(null), [phase, current])

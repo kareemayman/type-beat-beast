@@ -61,8 +61,8 @@ export type VideoDetailsResult = { ok: true; details: VideoDetails } | { ok: fal
 // The channel's live and scheduled videos, or why there are none: YouTube isn't connected, or couldn't be asked.
 export type ScheduleResult = { ok: true; videos: ChannelVideo[] } | { ok: false; signedOut: boolean; error: string }
 // A step's answer: lines for the step log (and, from BeatStars, the collaborators it picked; from the YouTube upload,
-// when the video goes live, an ISO time), or why it failed.
-export type StepResult = { ok: true; log: string[]; collabs?: Collab[]; publishAt?: string } | { ok: false; error: string }
+// when the video goes live, an ISO time; from tidying up, where the .flp is now), or why it failed.
+export type StepResult = { ok: true; log: string[]; collabs?: Collab[]; publishAt?: string; flp?: string } | { ok: false; error: string }
 
 // The contract between the React app and the preload: everything React is allowed to use is listed here.
 export interface Api {

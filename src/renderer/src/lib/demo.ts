@@ -1,16 +1,15 @@
 import { addDays, dayKey, slotOn, type ScheduledVideo, type Time } from '../../../shared/schedule'
 
-// Made-up beats for the Schedule and History screens, placed around today so both tell the same story:
-// each beat below was cooked a few days ago and holds one daily slot. Phase 4 swaps the schedule for
-// YouTube's, and real runs get recorded once the steps are real.
+// Made-up past runs for the History screen, placed around today: each beat below was cooked a few days ago
+// and holds one daily slot. They go once real runs get recorded (Phase 5).
 
 export function demoVideos(now: Date, time: Time): ScheduledVideo[] {
   const day = (offset: number) => dayKey(addDays(now, offset))
   return [
     { beat: '8 bit', day: day(-1), status: 'live' },
     { beat: 'flowers', day: day(0), status: slotOn(now, time) <= now ? 'live' : 'scheduled' },
-    { beat: 'no hook', day: day(2), status: 'uploading', progress: 48 },
-    { beat: 'mercury', day: day(3), status: 'failed', error: "YouTube's daily upload limit was hit. Retry tomorrow, once it resets." },
+    { beat: 'no hook', day: day(2), status: 'scheduled' },
+    { beat: 'mercury', day: day(3), status: 'scheduled' },
     { beat: 'glock tears', day: day(4), status: 'scheduled' },
   ]
 }
