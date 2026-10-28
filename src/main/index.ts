@@ -12,6 +12,7 @@ import { cleanRunRequest, isRealStep, runStep, showBeatStars, startRun, stopRun 
 import { loadSettings, saveSettings } from './settings'
 import { CAPTION_BUTTONS, createWindow } from './windows'
 import { cancelYouTubeSignIn, connectYouTube, disconnectYouTube, youTubeAccount } from './youtubeAccount'
+import { readLatestVideoDetails } from './youtubeChannel'
 
 // While FL renders, the user's own Export choices wait in this file (see render.ts).
 const exportBackupFile = () => join(app.getPath('userData'), 'fl-export-backup.json')
@@ -83,6 +84,8 @@ ipcMain.handle('youtube:account', () => youTubeAccount())
 ipcMain.handle('youtube:connect', (event) => connectYouTube(BrowserWindow.fromWebContents(event.sender)))
 ipcMain.on('youtube:cancel', () => cancelYouTubeSignIn())
 ipcMain.handle('youtube:disconnect', () => disconnectYouTube())
+// The latest video's tags, category and playlists. Only the answer goes back; the page saves it like any setting.
+ipcMain.handle('youtube:details', () => readLatestVideoDetails())
 
 // "Open folder": Explorer opens with the file selected. Only full paths to things that exist get through.
 ipcMain.on('shell:show', (_event, path: unknown) => {

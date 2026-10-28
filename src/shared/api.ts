@@ -1,5 +1,5 @@
 import type { ReadProjectResult } from './project'
-import type { Settings } from './settings'
+import type { Settings, VideoDetails } from './settings'
 
 export type Theme = 'dark' | 'light'
 
@@ -51,6 +51,9 @@ export type YouTubeAccount =
   | { ok: true; connected: true; channel: YouTubeChannel; until: number | null }
   | { ok: true; connected: false; hasKey: boolean; note?: string }
   | { ok: false; error: string }
+
+// The latest video's tags, category and playlists, for Settings to keep, or why they couldn't be read.
+export type VideoDetailsResult = { ok: true; details: VideoDetails } | { ok: false; error: string }
 // A step's answer: lines for the step log (and, from BeatStars, the collaborators it picked), or why it failed.
 export type StepResult = { ok: true; log: string[]; collabs?: Collab[] } | { ok: false; error: string }
 
@@ -105,4 +108,6 @@ export interface Api {
   cancelYouTube(): void
   // Forgets the YouTube sign-in, and Google forgets it too. The key file stays for the next Connect.
   disconnectYouTube(): Promise<YouTubeAccount>
+  // Reads the latest video's tags, category and playlists from the channel. The page saves them like any setting.
+  latestVideoDetails(): Promise<VideoDetailsResult>
 }

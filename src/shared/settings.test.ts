@@ -49,6 +49,20 @@ describe('cleanSettings', () => {
     expect(cleanSettings({ collabAccounts: 'none' }).collabAccounts).toEqual([])
   })
 
+  it('keeps the video details copied from YouTube, until they are copied again or cleared', () => {
+    const videoDetails = {
+      from: { id: 'made-up-id', title: '[FREE] Rich Amiri Type Beat - "Late Nights"' },
+      tags: ['rich amiri type beat', ' ', 42],
+      category: { id: '10', title: 'Music' },
+      playlists: [{ id: 'PL-made-up', title: 'Rich Amiri Type Beats' }, { id: 7, title: 'broken' }],
+    }
+    const kept = { ...videoDetails, tags: ['rich amiri type beat'], playlists: [{ id: 'PL-made-up', title: 'Rich Amiri Type Beats' }] }
+    expect(cleanSettings({ videoDetails }).videoDetails).toEqual(kept)
+    const current = { ...DEFAULT_SETTINGS, videoDetails: kept }
+    expect(cleanSettings({ ...current, videoDetails: { tags: [] } }, current).videoDetails).toEqual(kept)
+    expect(cleanSettings({ ...current, videoDetails: null }, current).videoDetails).toBeNull()
+  })
+
   it('keeps only real tag names', () => {
     expect(cleanSettings({ tagNames: ['tag', '', '  ', 42, null, 'TAG 2'] }).tagNames).toEqual(['tag', 'TAG 2'])
   })

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, CircleAlert, CircleCheck, FolderOpen, Hand, Handshake, LoaderCircle, LogIn, LogOut, MicVocal, Plug, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react'
+import { ChevronDown, CircleAlert, CircleCheck, Copy, FolderOpen, Hand, Handshake, LoaderCircle, LogIn, LogOut, MicVocal, Plug, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react'
 import type { BeatStarsSession, FlStudioStatus, YouTubeAccount } from '../../../shared/api'
 import { DEFAULT_SETTINGS } from '../../../shared/settings'
 import { credits, videoDescription, videoTitle, type VideoValues } from '../../../shared/youtube'
@@ -86,6 +86,7 @@ export default function Settings({ beat }: { beat: Beat }) {
   const [fl, setFl] = useState<FlStudioStatus | null>(null) // null while it's looking
   const [bs, setBs] = useState<BeatStarsCard>('checking')
   const [yt, setYt] = useState<YouTubeCard>('checking')
+  const [copying, setCopying] = useState(false)
   const [tagDraft, setTagDraft] = useState('')
   const [collabDraft, setCollabDraft] = useState({ name: '', account: '' })
   const [descriptionView, setDescriptionView] = useState<'template' | 'preview'>('template')
@@ -155,7 +156,22 @@ export default function Settings({ beat }: { beat: Beat }) {
       return
     }
     setYt(account)
-    if (account.connected) toast('done', `YouTube connected: ${account.channel.title}.`)
+    if (!account.connected) return
+    toast('done', `YouTube connected: ${account.channel.title}.`)
+    if (!settings.videoDetails) void copyVideoDetails() // the first time, straight away
+  }
+
+  // The latest video's tags, category and playlists, which every upload sends (see CLAUDE.md).
+  async function copyVideoDetails() {
+    setCopying(true)
+    const result = await window.api.latestVideoDetails()
+    setCopying(false)
+    if (!result.ok) {
+      toast('failed', result.error)
+      return
+    }
+    update({ videoDetails: result.details })
+    toast('done', `Upload details copied from "${result.details.from.title}".`)
   }
 
   async function disconnectYouTube() {
@@ -165,6 +181,7 @@ export default function Settings({ beat }: { beat: Beat }) {
 
   const ytLook = youTubeLook(yt)
   const channel = typeof yt === 'object' && yt.ok && yt.connected ? yt.channel : null
+  const details = settings.videoDetails
 
   async function browseFl() {
     const status = await window.api.pickFlStudio()
@@ -471,6 +488,37 @@ export default function Settings({ beat }: { beat: Beat }) {
                   <Undo2 size={14} strokeWidth={2.75} />
                   Back to the original description
                 </button>
+              )}
+            </div>
+
+            {/* What every upload sends besides its text, copied from the latest video (see CLAUDE.md, "YouTube tags,
+                category and playlist"). */}
+            <div className={styles.path}>
+              <div className={styles.descriptionHead}>
+                <div className={styles.rowTitle}>
+                  Upload details <span className={styles.pathHint}>· tags, category, playlist</span>
+                </div>
+                <button className={styles.action} data-primary={!details} disabled={!channel || copying} onClick={copyVideoDetails}>
+                  <Copy size={16} strokeWidth={2.5} />
+                  {copying ? 'Copying…' : details ? 'Copy again' : 'Copy from latest video'}
+                </button>
+              </div>
+              {details ? (
+                <details className={styles.tagList}>
+                  <summary>
+                    {details.category.title} · {details.playlists.map((playlist) => playlist.title).join(', ') || 'No playlist'} · {details.tags.length} tags
+                  </summary>
+                  <span className={styles.preview}>From “{details.from.title}”</span>
+                  <div className={styles.chips}>
+                    {details.tags.map((tag, i) => (
+                      <span key={i} className={styles.videoTag}>
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </details>
+              ) : (
+                <span className={styles.status}>{channel ? 'Uploads from the app need them. Copy them once from your latest video.' : 'Connect first, then copy them from your latest video.'}</span>
               )}
             </div>
           </Card>

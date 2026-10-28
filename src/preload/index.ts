@@ -36,6 +36,7 @@ const api: Api = {
   connectYouTube: () => ipcRenderer.invoke('youtube:connect'),
   cancelYouTube: () => ipcRenderer.send('youtube:cancel'),
   disconnectYouTube: () => ipcRenderer.invoke('youtube:disconnect'),
+  latestVideoDetails: () => ipcRenderer.invoke('youtube:details'),
 }
 
 // Makes `window.api` available to the page. Only what's in `api` crosses over, nothing else.

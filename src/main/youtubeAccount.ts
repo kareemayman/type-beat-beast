@@ -188,17 +188,25 @@ async function askGoogle(form: Record<string, string>): Promise<Tokens | { error
   }
 }
 
-// The channel the login reaches. When the Google account has several, Google asks which one during the sign-in.
-async function myChannel(accessToken: string): Promise<YouTubeChannel | string> {
+// A GET from the YouTube API: its answer, or an error saying why there isn't one.
+async function apiGet(accessToken: string, path: string): Promise<unknown> {
+  let response: Response
   try {
-    const response = await fetch(`${API}/channels?part=snippet&mine=true`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: timeLimit() })
-    const answer = (await response.json().catch(() => ({}))) as { items?: { id: string; snippet: { title: string } }[]; error?: { message?: string } }
-    if (!response.ok) return `YouTube said no: ${answer.error?.message ?? `HTTP ${response.status}`}`
-    const channel = answer.items?.[0]
-    return channel ? { id: channel.id, title: channel.snippet.title } : 'That Google account has no YouTube channel. Connect again and pick the one your beats go to.'
+    response = await fetch(`${API}/${path}`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: timeLimit() })
   } catch {
-    return OFFLINE
+    throw new Error(OFFLINE)
   }
+  const answer = (await response.json().catch(() => ({}))) as { error?: { message?: string } }
+  if (!response.ok) throw new Error(`YouTube said no: ${answer.error?.message ?? `HTTP ${response.status}`}`)
+  return answer
+}
+
+// The channel the login reaches. When the Google account has several, Google asks which one during the sign-in.
+async function myChannel(accessToken: string): Promise<YouTubeChannel> {
+  const answer = (await apiGet(accessToken, 'channels?part=snippet&mine=true')) as { items?: { id: string; snippet: { title: string } }[] }
+  const channel = answer.items?.[0]
+  if (!channel) throw new Error('That Google account has no YouTube channel. Connect again and pick the one your beats go to.')
+  return { id: channel.id, title: channel.snippet.title }
 }
 
 // Windows' file dialog for the key file (client_secret_….json, in Downloads unless it was moved). Answers with the
@@ -238,6 +246,15 @@ export async function youTubeAccount(): Promise<YouTubeAccount> {
   }
   access = { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 }
   return connected(login)
+}
+
+// A GET from the YouTube API with the saved login, for reading the channel (youtubeChannel.ts). Throws with a message
+// for the user when it can't.
+export async function youTubeGet(path: string): Promise<unknown> {
+  const account = await youTubeAccount() // gets a fresh access token when the last one is running out
+  if (!account.ok) throw new Error(account.error)
+  if (!account.connected || !access) throw new Error('Connect YouTube in Settings first.')
+  return apiGet(access.token, path)
 }
 
 // Keeps only what's left once Google has ended something, and says why.
@@ -286,7 +303,6 @@ export async function connectYouTube(parent: BrowserWindow | null): Promise<YouT
     const kept = loginFrom(tokens, Date.now())
     if (typeof kept === 'string') return { ok: false, error: kept }
     const channel = await myChannel(tokens.access_token)
-    if (typeof channel === 'string') return { ok: false, error: channel }
     const login = { ...kept, channel }
     await save({ key, login })
     access = { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 }

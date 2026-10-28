@@ -263,6 +263,38 @@
   gap: 10px;
 }
 
+/* The copied details in one line; the video they came from and the tags fold out of it */
+.tagList summary {
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tagList summary:hover {
+  color: var(--text);
+}
+
+.tagList .preview {
+  display: block;
+  padding-top: 8px;
+}
+
+.tagList .chips {
+  padding: 8px 0 0;
+}
+
+.videoTag {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 2px solid var(--track);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 /* A quiet way back to the default */
 .reset {
   display: inline-flex;

@@ -6,6 +6,21 @@ export interface CollabAccount {
   account: string // their BeatStars username, without the @
 }
 
+// Something on YouTube the app points to by its id, with the name YouTube shows for it.
+export interface Named {
+  id: string
+  title: string
+}
+
+// What every YouTube upload sends besides its title and description, copied from the channel's latest video:
+// YouTube Studio's upload defaults only apply to uploads made in Studio (see CLAUDE.md).
+export interface VideoDetails {
+  from: Named // the video they were copied from
+  tags: string[]
+  category: Named // e.g. 10, Music
+  playlists: Named[] // the playlists that video is in
+}
+
 // The app's settings. The main process keeps them in a file (src/main/settings.ts); the page reads and
 // changes them over IPC.
 export interface Settings {
@@ -22,6 +37,7 @@ export interface Settings {
   artist: string // the "X" in "X Type Beat", in both titles
   videoTitle: string // the YouTube title's template (placeholders in src/shared/youtube.ts)
   videoDescription: string // the YouTube description's template
+  videoDetails: VideoDetails | null // copied from the latest video; null until then
   tagNames: string[] // mixer track names the user has confirmed as their tag
   collabAccounts: CollabAccount[] // collabs whose BeatStars username differs from the file names' spelling
   flPath: string // FL64.exe; empty until the app finds it or the user picks it
@@ -72,6 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
   artist: 'Rich Amiri',
   videoTitle: '[FREE] {artist} Type Beat - "{beatName}"',
   videoDescription: DEFAULT_DESCRIPTION,
+  videoDetails: null,
   tagNames: [],
   collabAccounts: [],
   flPath: '',
@@ -100,6 +117,7 @@ export function cleanSettings(values: unknown, base: Settings = DEFAULT_SETTINGS
     artist: typeof v.artist === 'string' && v.artist.trim() ? v.artist.trim() : base.artist,
     videoTitle: typeof v.videoTitle === 'string' && v.videoTitle.trim() ? v.videoTitle : base.videoTitle,
     videoDescription: typeof v.videoDescription === 'string' ? v.videoDescription : base.videoDescription,
+    videoDetails: v.videoDetails === null ? null : (cleanVideoDetails(v.videoDetails) ?? base.videoDetails),
     tagNames: Array.isArray(v.tagNames) ? v.tagNames.filter((name): name is string => typeof name === 'string' && name.trim() !== '') : base.tagNames,
     collabAccounts: Array.isArray(v.collabAccounts) ? cleanCollabAccounts(v.collabAccounts) : base.collabAccounts,
     flPath: typeof v.flPath === 'string' ? v.flPath : base.flPath,
@@ -119,6 +137,27 @@ function cleanCollabAccounts(values: unknown[]): CollabAccount[] {
     if (name && account) bySpelling.set(name.toLowerCase(), { name, account })
   }
   return [...bySpelling.values()]
+}
+
+const fields = (value: unknown) => (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+
+function named(value: unknown): Named | null {
+  const v = fields(value)
+  return typeof v.id === 'string' && v.id && typeof v.title === 'string' ? { id: v.id, title: v.title } : null
+}
+
+// Video details with everything in place (tags that aren't blank, playlists with an id), or null.
+function cleanVideoDetails(value: unknown): VideoDetails | null {
+  const v = fields(value)
+  const from = named(v.from)
+  const category = named(v.category)
+  if (!from || !category || !Array.isArray(v.tags) || !Array.isArray(v.playlists)) return null
+  return {
+    from,
+    tags: v.tags.filter((tag): tag is string => typeof tag === 'string' && tag.trim() !== ''),
+    category,
+    playlists: v.playlists.map(named).filter((playlist) => playlist !== null),
+  }
 }
 
 // The fields a change touched, with their values as saved: what the other windows need to hear.
