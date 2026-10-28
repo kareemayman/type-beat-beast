@@ -1,14 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { latestVideoDetails, type Get } from './youtubeChannel'
+import { channelVideos, latestVideoDetails, type Get } from './youtubeChannel'
 
 // Entries of the channel's uploads playlist, out of order: YouTube's order isn't relied on.
 const UPLOADS = [
-  { snippet: { publishedAt: '2026-10-24T17:02:11Z', resourceId: { videoId: 'older' } } },
-  { snippet: { publishedAt: '2026-10-26T18:40:05Z', resourceId: { videoId: 'latest' } } },
-  { snippet: { publishedAt: '2026-10-20T09:15:00Z', resourceId: { videoId: 'oldest' } } },
+  { snippet: { publishedAt: '2026-10-24T17:02:11Z', resourceId: { videoId: 'older' } }, contentDetails: { videoId: 'older' } },
+  { snippet: { publishedAt: '2026-10-26T18:40:05Z', resourceId: { videoId: 'latest' } }, contentDetails: { videoId: 'latest' } },
+  { snippet: { publishedAt: '2026-10-20T09:15:00Z', resourceId: { videoId: 'draft' } }, contentDetails: { videoId: 'draft' } },
 ]
 
-// A stand-in for the YouTube API: a channel with three playlists over two pages, the latest video in one of them.
+// The videos behind them: one live, the latest scheduled, and a private draft with no date.
+const VIDEOS: Record<string, { snippet: { title: string; publishedAt: string; categoryId: string }; status: { privacyStatus: string; publishAt?: string } }> = {
+  older: { snippet: { title: '[FREE] Rich Amiri Type Beat - "Roadster"', publishedAt: '2026-10-27T17:00:00Z', categoryId: '10' }, status: { privacyStatus: 'public' } },
+  latest: {
+    snippet: { title: '[FREE] Rich Amiri Type Beat - "Late Nights"', publishedAt: '2026-10-26T18:40:05Z', categoryId: '10' },
+    status: { privacyStatus: 'private', publishAt: '2026-10-30T17:00:00Z' },
+  },
+  draft: { snippet: { title: 'draft', publishedAt: '2026-10-20T09:15:00Z', categoryId: '10' }, status: { privacyStatus: 'private' } },
+}
+
+// A stand-in for the YouTube API: that channel, with three playlists over two pages, the latest video in one of them.
 // `tags: null` is a video without tags, which YouTube sends without a tags field.
 function fakeChannel({ uploads = UPLOADS, tags = ['rich amiri type beat', 'type beat'] as string[] | null } = {}): Get {
   return async (path) => {
@@ -21,7 +31,12 @@ function fakeChannel({ uploads = UPLOADS, tags = ['rich amiri type beat', 'type 
         if (p.playlistId === 'UU-uploads') return { items: uploads }
         return { items: p.playlistId === 'PL-type-beats' && p.videoId === 'latest' ? [{ id: 'an-entry' }] : [] }
       case '/videos':
-        return { items: p.id === 'latest' ? [{ snippet: { title: '[FREE] Rich Amiri Type Beat - "Late Nights"', ...(tags && { tags }), categoryId: '10' } }] : [] }
+        return {
+          items: p.id
+            .split(',')
+            .filter((id) => VIDEOS[id])
+            .map((id) => ({ id, ...VIDEOS[id], snippet: { ...VIDEOS[id].snippet, ...(id === 'latest' && tags && { tags }) } })),
+        }
       case '/videoCategories':
         return { items: p.id === '10' && p.hl === 'en' ? [{ snippet: { title: 'Music' } }] : [] }
       case '/playlists':
@@ -55,5 +70,18 @@ describe('latestVideoDetails', () => {
       throw new Error("Couldn't reach Google. Check the internet connection, then try again.")
     }
     await expect(latestVideoDetails(offline)).rejects.toThrow("Couldn't reach Google")
+  })
+})
+
+describe('channelVideos', () => {
+  it('lists the live and scheduled videos, with when each went or goes live', async () => {
+    expect(await channelVideos(fakeChannel())).toEqual([
+      { id: 'older', title: '[FREE] Rich Amiri Type Beat - "Roadster"', at: '2026-10-27T17:00:00Z', status: 'live' },
+      { id: 'latest', title: '[FREE] Rich Amiri Type Beat - "Late Nights"', at: '2026-10-30T17:00:00Z', status: 'scheduled' },
+    ])
+  })
+
+  it('is empty for a channel without videos', async () => {
+    expect(await channelVideos(fakeChannel({ uploads: [] }))).toEqual([])
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dateTimeKey, dayKey, formatTime, fromDayKey, nextFreeSlot, parseTime, type ScheduledVideo } from './schedule'
+import { addDays, beatInTitle, dateTimeKey, dayKey, formatTime, fromDayKey, nextFreeSlot, parseTime, scheduleFrom, type ScheduledVideo } from './schedule'
 
 const SIX_PM = { hours: 18, minutes: 0 }
 const october = (day: number, hours = 0, minutes = 0) => new Date(2026, 9, day, hours, minutes) // local time
@@ -73,5 +73,25 @@ describe('nextFreeSlot', () => {
 
   it('carries on into the next month', () => {
     expect(nextFreeSlot([booked('2026-10-31')], october(31, 9), SIX_PM)).toEqual(new Date(2026, 10, 1, 18))
+  })
+})
+
+describe('beatInTitle', () => {
+  it("finds the beat's name in the user's titles", () => {
+    expect(beatInTitle('[FREE] Rich Amiri Type Beat - "Late Nights"')).toBe('Late Nights')
+    expect(beatInTitle('[FREE] Ken Carson Type Beat - “Roadster” (prod. kriko)')).toBe('Roadster')
+  })
+
+  it('keeps a title without quotes whole', () => {
+    expect(beatInTitle('Rich Amiri x Ken Carson Type Beat 2026')).toBe('Rich Amiri x Ken Carson Type Beat 2026')
+  })
+})
+
+describe('scheduleFrom', () => {
+  it('puts each video on the local day and time it went or goes live', () => {
+    const at = october(29, 23, 30) // here; in UTC that can be another day
+    expect(scheduleFrom([{ id: 'made-up', title: '[FREE] Rich Amiri Type Beat - "Late Nights"', at: at.toISOString(), status: 'scheduled' }])).toEqual([
+      { beat: 'Late Nights', day: '2026-10-29', time: '23:30', status: 'scheduled' },
+    ])
   })
 })

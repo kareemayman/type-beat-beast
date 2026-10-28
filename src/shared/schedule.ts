@@ -6,9 +6,32 @@ export type VideoStatus = 'live' | 'scheduled' | 'uploading' | 'failed'
 export interface ScheduledVideo {
   beat: string
   day: string // the day it goes out, "YYYY-MM-DD" in local time
+  time?: string // when on that day, "HH:MM" local time (the daily time when it isn't known)
   status: VideoStatus
   progress?: number // 0–100 while it uploads
   error?: string // why it failed
+}
+
+// A video on the user's channel, as the main process reads it from YouTube: live, or scheduled to go live.
+export interface ChannelVideo {
+  id: string
+  title: string
+  at: string // when it went or goes live, as YouTube gives it (an ISO time, UTC)
+  status: 'live' | 'scheduled'
+}
+
+// The channel's videos as the Schedule screen's days: each on the day and at the time (local) it went or goes live.
+export function scheduleFrom(videos: ChannelVideo[]): ScheduledVideo[] {
+  return videos.map((video) => {
+    const at = new Date(video.at)
+    return { beat: beatInTitle(video.title), day: dayKey(at), time: formatTime({ hours: at.getHours(), minutes: at.getMinutes() }), status: video.status }
+  })
+}
+
+// The beat's name in a video's title: what's in its last quotes, as the user's titles have it
+// ([FREE] Rich Amiri Type Beat - "Late Nights"), or else the whole title.
+export function beatInTitle(title: string): string {
+  return /["“]([^"“”]+)["”][^"“”]*$/.exec(title)?.[1].trim() || title
 }
 
 export interface Time {

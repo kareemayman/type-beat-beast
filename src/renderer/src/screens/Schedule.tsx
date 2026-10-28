@@ -1,13 +1,12 @@
-import { useState, type CSSProperties } from 'react'
-import { CalendarClock, CalendarPlus, CircleAlert, CircleCheck, Clock, CloudUpload, Disc3, RotateCcw, SquarePlay, type LucideIcon } from 'lucide-react'
-import { addDays, dayKey, formatTime, fromDayKey, nextFreeSlot, parseTime, slotOn, type VideoStatus } from '../../../shared/schedule'
+import { type CSSProperties } from 'react'
+import { CalendarClock, CalendarPlus, CircleAlert, CircleCheck, Clock, CloudUpload, Disc3, RotateCcw, Settings, SquarePlay, type LucideIcon } from 'lucide-react'
+import { addDays, dayKey, formatTime, fromDayKey, nextFreeSlot, parseTime, scheduleFrom, slotOn, type VideoStatus } from '../../../shared/schedule'
 import Card from '../components/Card'
 import Mascot, { type MascotKind } from '../components/Mascot'
 import { coverStripes } from '../lib/beat'
-import { demoVideos } from '../lib/demo'
-import { DEMO } from '../lib/pipeline'
 import { useSettings } from '../lib/settings'
 import { useToast } from '../lib/toasts'
+import { useYouTubeSchedule } from '../lib/youtubeSchedule'
 import styles from './Schedule.module.css'
 
 const STATUS: Record<VideoStatus, { color: string; icon: LucideIcon; label: string }> = {
@@ -35,14 +34,15 @@ interface ScheduleProps {
 export default function Schedule({ beatName, mascot, reduceMotion: rm, onGoNewBeat, onGoSettings }: ScheduleProps) {
   const { settings } = useSettings()
   const toast = useToast()
-  const [demoEmpty, setDemoEmpty] = useState(false)
+  const { schedule, reload } = useYouTubeSchedule()
 
   // Settings keeps the publish time as "HH:MM"; 18:00 is only a fallback, so a broken value can't break the screen.
   const time = parseTime(settings.publishTime) ?? { hours: 18, minutes: 0 }
   const at = formatTime(time)
   const now = new Date()
   const today = dayKey(now)
-  const videos = demoEmpty ? [] : demoVideos(now, time)
+  // The channel's videos, each on the day it went or goes live.
+  const videos = schedule?.ok ? scheduleFrom(schedule.videos) : []
   const byDay = new Map(videos.map((video) => [video.day, video]))
   const next = nextFreeSlot(videos, now, time)
   const failed = videos.filter((video) => video.status === 'failed')
@@ -72,7 +72,25 @@ export default function Schedule({ beatName, mascot, reduceMotion: rm, onGoNewBe
         </button>
       </header>
 
-      {empty ? (
+      {!schedule?.ok ? (
+        // Until YouTube has answered, or when it can't: why the days aren't here.
+        <Card className={styles.empty}>
+          <div className={styles.emptyTitle}>{!schedule ? "Asking YouTube what's scheduled…" : schedule.signedOut ? "YouTube isn't connected" : "Couldn't read the schedule"}</div>
+          {schedule && <div className={styles.emptyNote}>{schedule.error}</div>}
+          {schedule?.signedOut && (
+            <button className={styles.cta} onClick={onGoSettings}>
+              <Settings size={22} strokeWidth={2.5} />
+              Settings
+            </button>
+          )}
+          {schedule && !schedule.signedOut && (
+            <button className={styles.cta} onClick={reload}>
+              <RotateCcw size={22} strokeWidth={2.5} />
+              Try again
+            </button>
+          )}
+        </Card>
+      ) : empty ? (
         <Card className={styles.empty}>
           <span className={styles.sleeper} aria-hidden="true">
             <svg width="134" height="140" viewBox="0 0 134 140">
@@ -126,7 +144,7 @@ export default function Schedule({ beatName, mascot, reduceMotion: rm, onGoNewBe
                             <span style={{ transform: `scaleX(${(video.progress ?? 0) / 100})` }} />
                           </span>
                         )}
-                        <span className={styles.time}>{at}</span>
+                        <span className={styles.time}>{video.time ?? at}</span>
                       </span>
                       <span className={styles.beat}>{video.beat}</span>
                       <span className={styles.status} style={{ background: color }}>
@@ -188,13 +206,6 @@ export default function Schedule({ beatName, mascot, reduceMotion: rm, onGoNewBe
             </Card>
           ))}
         </>
-      )}
-
-      {DEMO && (
-        <p className={styles.demo}>
-          Demo days for now. The real ones come from YouTube once it's connected.{' '}
-          <button onClick={() => setDemoEmpty((on) => !on)}>{demoEmpty ? 'Show the demo days' : 'Peek at the empty screen'}</button>
-        </p>
       )}
     </div>
   )

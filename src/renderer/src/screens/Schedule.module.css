@@ -382,21 +382,3 @@
   box-shadow: 1px 1px 0 var(--ink);
   transform: translate(4px, 4px);
 }
-
-/* Demo note, written in the margin */
-.demo {
-  margin: 0;
-  color: var(--text2);
-  font: 700 20px var(--font-hand);
-  text-align: center;
-}
-
-.demo button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--anno);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}

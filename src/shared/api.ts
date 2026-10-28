@@ -1,4 +1,5 @@
 import type { ReadProjectResult } from './project'
+import type { ChannelVideo } from './schedule'
 import type { Settings, VideoDetails } from './settings'
 
 export type Theme = 'dark' | 'light'
@@ -54,6 +55,9 @@ export type YouTubeAccount =
 
 // The latest video's tags, category and playlists, for Settings to keep, or why they couldn't be read.
 export type VideoDetailsResult = { ok: true; details: VideoDetails } | { ok: false; error: string }
+
+// The channel's live and scheduled videos, or why there are none: YouTube isn't connected, or couldn't be asked.
+export type ScheduleResult = { ok: true; videos: ChannelVideo[] } | { ok: false; signedOut: boolean; error: string }
 // A step's answer: lines for the step log (and, from BeatStars, the collaborators it picked), or why it failed.
 export type StepResult = { ok: true; log: string[]; collabs?: Collab[] } | { ok: false; error: string }
 
@@ -110,4 +114,6 @@ export interface Api {
   disconnectYouTube(): Promise<YouTubeAccount>
   // Reads the latest video's tags, category and playlists from the channel. The page saves them like any setting.
   latestVideoDetails(): Promise<VideoDetailsResult>
+  // Reads the channel's live and scheduled videos.
+  youTubeSchedule(): Promise<ScheduleResult>
 }

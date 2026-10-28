@@ -10,6 +10,7 @@ import { videoValues, type Beat } from '../lib/beat'
 import { useMediaQuery } from '../lib/environment'
 import { useSettings } from '../lib/settings'
 import { useToast } from '../lib/toasts'
+import { forgetSchedule } from '../lib/youtubeSchedule'
 import styles from './Settings.module.css'
 
 // Every quarter hour of the day, "00:00" to "23:45".
@@ -157,6 +158,7 @@ export default function Settings({ beat }: { beat: Beat }) {
     }
     setYt(account)
     if (!account.connected) return
+    forgetSchedule() // the Schedule screen reads the newly connected channel
     toast('done', `YouTube connected: ${account.channel.title}.`)
     if (!settings.videoDetails) void copyVideoDetails() // the first time, straight away
   }
@@ -177,6 +179,7 @@ export default function Settings({ beat }: { beat: Beat }) {
   async function disconnectYouTube() {
     setYt('disconnecting')
     setYt(await window.api.disconnectYouTube())
+    forgetSchedule()
   }
 
   const ytLook = youTubeLook(yt)

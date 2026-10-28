@@ -1,11 +1,11 @@
 import { CalendarClock, MicVocal, SquarePlay, Undo2, UserRound, X } from 'lucide-react'
-import { dateTimeKey, nextFreeSlot, parseTime } from '../../../../shared/schedule'
+import { dateTimeKey, nextFreeSlot, parseTime, scheduleFrom } from '../../../../shared/schedule'
 import { videoTitle } from '../../../../shared/youtube'
 import Card from '../../components/Card'
 import { videoValues, type Beat, type TagSource } from '../../lib/beat'
-import { demoVideos } from '../../lib/demo'
 import { mmss, secondsLeft, type Phase, type StepState } from '../../lib/pipeline'
 import { useSettings } from '../../lib/settings'
+import { useYouTubeSchedule } from '../../lib/youtubeSchedule'
 import styles from './MoreCard.module.css'
 
 const BADGE: Record<Exclude<TagSource, 'none'>, { text: string; color: string }> = {
@@ -34,12 +34,13 @@ interface MoreCardProps {
 
 export default function MoreCard({ beat, steps, phase, onChange }: MoreCardProps) {
   const { settings } = useSettings()
-  // The video's title and time for this beat: its own, or the template's title and the next free daily slot.
-  // DEMO: the slot comes from the made-up schedule the Schedule screen shows, until YouTube sign-in.
+  const { schedule } = useYouTubeSchedule()
+  // The video's title and time for this beat: its own, or the template's title and the next free daily slot on the
+  // channel (before YouTube has answered, or without it, the next slot from now).
   const title = beat.videoTitle || videoTitle(settings.videoTitle, videoValues(beat, settings.producerName))
   const now = new Date()
   const time = parseTime(settings.publishTime) ?? { hours: 18, minutes: 0 }
-  const goesLive = beat.publishAt || dateTimeKey(nextFreeSlot(demoVideos(now, time), now, time))
+  const goesLive = beat.publishAt || dateTimeKey(nextFreeSlot(schedule?.ok ? scheduleFrom(schedule.videos) : [], now, time))
   const elapsed = steps.reduce((sum, step) => sum + step.seconds, 0)
   const progress = (i: number) => (steps[i].status === 'done' ? 100 : steps[i].status === 'running' ? steps[i].progress : 0)
   const wavProgress = progress(0)

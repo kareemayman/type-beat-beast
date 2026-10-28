@@ -65,14 +65,14 @@ export default function Pipeline(props: PipelineProps) {
     phase === 'running' ? STEPS[current].running(ctx, steps[current])
     : phase === 'needs' ? STEPS[current].needs
     : phase === 'failed' ? (steps[current].error ?? STEPS[current].failed)
-    : phase === 'done' ? (DEMO ? "Done. It's live on BeatStars and the files are in the beat folder; YouTube was a demo." : `Every step done. Scheduled for tomorrow ${publishTime}.`)
+    : phase === 'done' ? (DEMO ? "Done. It's live on BeatStars and the files are in the beat folder; the YouTube upload was a demo." : `Every step done. Scheduled for tomorrow ${publishTime}.`)
     : name ? 'Ready when you are. Hit Run.'
     : 'Drop a project and hit Run.'
   const count = phase === 'done' ? STEPS.length : phase === 'idle' ? 0 : current + 1
   const bubble = { needs: 'your turn!', done: 'cooked!', failed: 'uh oh…', idle: `${MASCOT_NAMES[mascot]} is ready`, running: `${MASCOT_NAMES[mascot]} is cooking` }[phase]
 
   return (
-    <Card className={styles.card} aria-label="Pipeline" sticker={DEMO ? 'Uploads are a demo' : undefined} stickerColor="var(--violet)" stickerTilt="var(--tilt-2)">
+    <Card className={styles.card} aria-label="Pipeline" sticker={DEMO ? 'YouTube upload is a demo' : undefined} stickerColor="var(--violet)" stickerTilt="var(--tilt-2)">
       <div className={styles.head}>
         <div className={styles.titles}>
           <h1 className={styles.name}>{name || 'No beat yet'}</h1>

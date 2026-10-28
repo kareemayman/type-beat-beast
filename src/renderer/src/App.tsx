@@ -112,7 +112,7 @@ export default function App() {
       bsFile: beat.bsFile,
       collabs: beat.collabs,
     })
-    if (DEMO) toast('info', 'Renders and BeatStars are for real: BeatStars waits for your OK before publishing. YouTube is still a demo.')
+    if (DEMO) toast('info', 'Everything is for real except the YouTube upload, still a demo. BeatStars waits for your OK before publishing.')
   }
 
   // "Cook another": clear the finished beat and its cover, ready for the next project.
