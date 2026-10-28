@@ -11,6 +11,7 @@ import { restoreExportChoices } from './render'
 import { cleanRunRequest, isRealStep, runStep, showBeatStars, startRun, stopRun } from './run'
 import { loadSettings, saveSettings } from './settings'
 import { CAPTION_BUTTONS, createWindow } from './windows'
+import { cancelYouTubeSignIn, connectYouTube, disconnectYouTube, youTubeAccount } from './youtubeAccount'
 
 // While FL renders, the user's own Export choices wait in this file (see render.ts).
 const exportBackupFile = () => join(app.getPath('userData'), 'fl-export-backup.json')
@@ -76,6 +77,12 @@ ipcMain.handle('run:show', (_event, id: unknown) => (typeof id === 'string' ? sh
 ipcMain.handle('beatstars:session', () => beatStarsSession())
 ipcMain.handle('beatstars:login', () => logInToBeatStars())
 ipcMain.handle('beatstars:logout', () => logOutOfBeatStars())
+
+// YouTube: Google's sign-in happens in the user's browser; the key file and the login stay in the main process.
+ipcMain.handle('youtube:account', () => youTubeAccount())
+ipcMain.handle('youtube:connect', (event) => connectYouTube(BrowserWindow.fromWebContents(event.sender)))
+ipcMain.on('youtube:cancel', () => cancelYouTubeSignIn())
+ipcMain.handle('youtube:disconnect', () => disconnectYouTube())
 
 // "Open folder": Explorer opens with the file selected. Only full paths to things that exist get through.
 ipcMain.on('shell:show', (_event, path: unknown) => {

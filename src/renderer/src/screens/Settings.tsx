@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, CircleAlert, CircleCheck, FolderOpen, Hand, Handshake, LoaderCircle, LogIn, LogOut, MicVocal, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react'
-import type { BeatStarsSession, FlStudioStatus } from '../../../shared/api'
+import { ChevronDown, CircleAlert, CircleCheck, FolderOpen, Hand, Handshake, LoaderCircle, LogIn, LogOut, MicVocal, Plug, TriangleAlert, Undo2, X, type LucideIcon } from 'lucide-react'
+import type { BeatStarsSession, FlStudioStatus, YouTubeAccount } from '../../../shared/api'
 import { DEFAULT_SETTINGS } from '../../../shared/settings'
 import { credits, videoDescription, videoTitle, type VideoValues } from '../../../shared/youtube'
 import Card from '../components/Card'
@@ -59,12 +59,33 @@ function beatStarsLook(bs: BeatStarsCard): { tone: string; icon: LucideIcon; tit
     : { tone: 'yellow', icon: TriangleAlert, title: 'Not logged in', sub: 'Log in once so uploads can run.' }
 }
 
+// The YouTube card's states: an answer from the main process, or something in progress.
+type YouTubeCard = YouTubeAccount | 'checking' | 'connecting' | 'disconnecting'
+
+// "Mon 2 Nov, 18:40", kept on one line
+const when = (ms: number) => {
+  const date = new Date(ms)
+  const text = `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+  return text.replaceAll(' ', ' ')
+}
+
+function youTubeLook(yt: YouTubeCard): { tone: string; icon: LucideIcon; title: string; sub: string } {
+  if (yt === 'checking') return { tone: 'muted', icon: LoaderCircle, title: 'Checking…', sub: 'Asking Google whether the sign-in still works.' }
+  if (yt === 'connecting') return { tone: 'sky', icon: Hand, title: 'Your turn', sub: 'Sign in with Google in your browser, then come back here.' }
+  if (yt === 'disconnecting') return { tone: 'muted', icon: LoaderCircle, title: 'Disconnecting…', sub: 'Google forgets the sign-in too.' }
+  if (!yt.ok) return { tone: 'rose', icon: CircleAlert, title: "Couldn't check", sub: yt.error }
+  if (yt.connected) return { tone: 'green', icon: Plug, title: 'Connected', sub: yt.until ? `Videos upload here · sign-in ends ${when(yt.until)}` : 'Videos upload here' }
+  const sub = yt.note ?? (yt.hasKey ? 'Sign in with Google once so videos can upload.' : 'Connect asks for your Google key file first (client_secret_….json).')
+  return { tone: 'yellow', icon: TriangleAlert, title: 'Not connected', sub }
+}
+
 // Built card by card from the design. Every change saves right away (see lib/settings.tsx).
 export default function Settings({ beat }: { beat: Beat }) {
   const { settings, update } = useSettings()
   const toast = useToast()
   const [fl, setFl] = useState<FlStudioStatus | null>(null) // null while it's looking
   const [bs, setBs] = useState<BeatStarsCard>('checking')
+  const [yt, setYt] = useState<YouTubeCard>('checking')
   const [tagDraft, setTagDraft] = useState('')
   const [collabDraft, setCollabDraft] = useState({ name: '', account: '' })
   const [descriptionView, setDescriptionView] = useState<'template' | 'preview'>('template')
@@ -113,6 +134,37 @@ export default function Settings({ beat }: { beat: Beat }) {
   }
 
   const bsLook = beatStarsLook(bs)
+
+  // The YouTube sign-in is checked each time Settings opens too.
+  useEffect(() => {
+    let current = true
+    void window.api.youTubeAccount().then((account) => {
+      if (current) setYt(account)
+    })
+    return () => {
+      current = false
+    }
+  }, [])
+
+  async function connectYouTube() {
+    setYt('connecting')
+    const account = await window.api.connectYouTube()
+    if (!account.ok) {
+      toast('failed', account.error)
+      setYt(await window.api.youTubeAccount())
+      return
+    }
+    setYt(account)
+    if (account.connected) toast('done', `YouTube connected: ${account.channel.title}.`)
+  }
+
+  async function disconnectYouTube() {
+    setYt('disconnecting')
+    setYt(await window.api.disconnectYouTube())
+  }
+
+  const ytLook = youTubeLook(yt)
+  const channel = typeof yt === 'object' && yt.ok && yt.connected ? yt.channel : null
 
   async function browseFl() {
     const status = await window.api.pickFlStudio()
@@ -318,6 +370,44 @@ export default function Settings({ beat }: { beat: Beat }) {
         {/* Publishing: YouTube, BeatStars and its collabs. */}
         <div className={styles.column}>
           <Card sticker="YouTube" stickerColor="var(--rose)" className={styles.card}>
+            {/* Google's sign-in happens in the browser; the login stays in the main process (src/main/youtubeAccount.ts). */}
+            {channel ? (
+              <div className={`${styles.row} ${styles.accountRow}`}>
+                <span className={styles.avatar} aria-hidden="true">
+                  {channel.title.charAt(0).toUpperCase()}
+                </span>
+                <div className={styles.rowText}>
+                  <div className={styles.channel}>{channel.title}</div>
+                  <div className={styles.rowSub}>{ytLook.sub}</div>
+                </div>
+                <span className={styles.pill} data-tone={ytLook.tone}>
+                  <ytLook.icon size={15} strokeWidth={2.75} />
+                  {ytLook.title}
+                </span>
+                <ConfirmButton className={styles.quiet} onConfirm={disconnectYouTube} confirmLabel="Click again">
+                  Disconnect
+                </ConfirmButton>
+              </div>
+            ) : (
+              <div className={`${styles.row} ${styles.accountRow}`}>
+                <span className={styles.pill} data-tone={ytLook.tone}>
+                  <ytLook.icon size={15} strokeWidth={2.75} />
+                  {ytLook.title}
+                </span>
+                <span className={styles.accountSub}>{ytLook.sub}</span>
+                {yt === 'connecting' ? (
+                  <button className={styles.action} onClick={() => window.api.cancelYouTube()}>
+                    <X size={16} strokeWidth={2.5} />
+                    Cancel
+                  </button>
+                ) : (
+                  <button className={styles.action} data-primary="true" disabled={typeof yt === 'string'} onClick={connectYouTube}>
+                    <LogIn size={16} strokeWidth={2.5} />
+                    Connect
+                  </button>
+                )}
+              </div>
+            )}
             <Row title="Daily publish time" sub="One video a day, at this time on this PC's clock." className={styles.timeRow}>
               <label className={styles.time}>
                 <span className={styles.timeCaption}>Daily at</span>
@@ -387,12 +477,12 @@ export default function Settings({ beat }: { beat: Beat }) {
 
           {/* Logging in happens in a normal Chrome window in the app's own profile (see src/main/browser.ts). */}
           <Card sticker="BeatStars" stickerColor="var(--sky)" className={styles.card}>
-            <div className={`${styles.row} ${styles.bsRow}`}>
+            <div className={`${styles.row} ${styles.accountRow}`}>
               <span className={styles.pill} data-tone={bsLook.tone}>
                 <bsLook.icon size={15} strokeWidth={2.75} />
                 {bsLook.title}
               </span>
-              <span className={styles.bsSub}>{bsLook.sub}</span>
+              <span className={styles.accountSub}>{bsLook.sub}</span>
               {typeof bs === 'object' && bs.ok && bs.loggedIn ? (
                 <ConfirmButton className={styles.action} onConfirm={logOutOfBeatStars} confirmLabel="Click again to log out">
                   <LogOut size={16} strokeWidth={2.5} />
@@ -455,8 +545,6 @@ export default function Settings({ beat }: { beat: Beat }) {
           </Card>
         </div>
       </div>
-
-      <p className={styles.later}>The YouTube login gets its card in Phase 4.</p>
     </div>
   )
 }

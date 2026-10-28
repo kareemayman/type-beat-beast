@@ -282,9 +282,30 @@
   color: var(--text);
 }
 
-/* BeatStars: the session in the app's own Chrome profile */
-.bsRow {
+/* Accounts: YouTube's sign-in, and the BeatStars session in the app's own Chrome profile */
+.accountRow {
   min-height: 62px;
+}
+
+/* The YouTube channel's initial, as in the design */
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2.5px solid #000;
+  border-radius: 999px;
+  background: var(--orange);
+  color: var(--navy);
+  font: 700 20px var(--font-display);
+}
+
+.channel {
+  overflow: hidden;
+  font: 600 19px var(--font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pill {
@@ -323,7 +344,7 @@
   background: var(--rose);
 }
 
-.bsSub {
+.accountSub {
   flex: 1;
   min-width: 0;
   color: var(--text2);
@@ -367,6 +388,30 @@
 .action:disabled {
   cursor: default;
   opacity: 0.5;
+}
+
+/* A quiet text button, for what a row can do but rarely needs (YouTube's Disconnect) */
+.quiet {
+  flex: none;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.quiet:hover {
+  color: var(--text);
+}
+
+.quiet[data-armed='true'] {
+  background: var(--rose);
+  color: var(--navy);
 }
 
 /* Tags: remembered tag track names */
@@ -472,12 +517,4 @@
 .addPair .addTag {
   flex: 1;
   min-width: 0;
-}
-
-/* Note written in the margin while the screen is unfinished */
-.later {
-  margin: 34px 0 0;
-  color: var(--text2);
-  font: 700 20px var(--font-hand);
-  text-align: center;
 }

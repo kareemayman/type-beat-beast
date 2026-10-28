@@ -37,6 +37,20 @@ export type Done = { ok: true } | { ok: false; error: string }
 
 // Whether the app's own Chrome profile is logged in to BeatStars, or why that couldn't be checked.
 export type BeatStarsSession = { ok: true; loggedIn: boolean } | { ok: false; error: string }
+
+// The YouTube channel the app's sign-in reaches.
+export interface YouTubeChannel {
+  id: string
+  title: string
+}
+
+// Whether the app is signed in to YouTube, or why that couldn't be checked. Connected: the channel, and when Google
+// ends the sign-in (ms since 1970: 7 days after it while the Google app is in "Testing"; null for never). Not
+// connected: whether the Google key file is already kept, and why the sign-in ended, when Google ended it.
+export type YouTubeAccount =
+  | { ok: true; connected: true; channel: YouTubeChannel; until: number | null }
+  | { ok: true; connected: false; hasKey: boolean; note?: string }
+  | { ok: false; error: string }
 // A step's answer: lines for the step log (and, from BeatStars, the collaborators it picked), or why it failed.
 export type StepResult = { ok: true; log: string[]; collabs?: Collab[] } | { ok: false; error: string }
 
@@ -83,4 +97,12 @@ export interface Api {
   logInToBeatStars(): Promise<BeatStarsSession>
   // Deletes the app's Chrome profile, and with it the BeatStars session.
   logOutOfBeatStars(): Promise<BeatStarsSession>
+  // Checks the YouTube sign-in with Google (instant when there's none).
+  youTubeAccount(): Promise<YouTubeAccount>
+  // Asks for the Google key file the first time, then opens Google's sign-in in the browser; answers once the
+  // browser comes back (up to 10 minutes) or cancelYouTube() stops the wait.
+  connectYouTube(): Promise<YouTubeAccount>
+  cancelYouTube(): void
+  // Forgets the YouTube sign-in, and Google forgets it too. The key file stays for the next Connect.
+  disconnectYouTube(): Promise<YouTubeAccount>
 }

@@ -32,6 +32,10 @@ const api: Api = {
   beatStarsSession: () => ipcRenderer.invoke('beatstars:session'),
   logInToBeatStars: () => ipcRenderer.invoke('beatstars:login'),
   logOutOfBeatStars: () => ipcRenderer.invoke('beatstars:logout'),
+  youTubeAccount: () => ipcRenderer.invoke('youtube:account'),
+  connectYouTube: () => ipcRenderer.invoke('youtube:connect'),
+  cancelYouTube: () => ipcRenderer.send('youtube:cancel'),
+  disconnectYouTube: () => ipcRenderer.invoke('youtube:disconnect'),
 }
 
 // Makes `window.api` available to the page. Only what's in `api` crosses over, nothing else.
