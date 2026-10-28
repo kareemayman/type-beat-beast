@@ -107,7 +107,6 @@ export default function NewBeat({ beat, setBeat, pipeline, onRun, onNewBeat, onS
           mascot={mascot}
           producerMode={producerMode}
           reduceMotion={reduceMotion}
-          publishTime={settings.publishTime}
           ctx={ctx}
         />
         {phase === 'needs' ? (

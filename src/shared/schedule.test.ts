@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, beatInTitle, dateTimeKey, dayKey, formatTime, fromDayKey, nextFreeSlot, parseTime, scheduleFrom, type ScheduledVideo } from './schedule'
+import { addDays, beatInTitle, dateTimeKey, dayKey, formatTime, fromDayKey, nextFreeSlot, parseTime, scheduleFrom, uploadSlot, type ScheduledVideo } from './schedule'
 
 const SIX_PM = { hours: 18, minutes: 0 }
 const october = (day: number, hours = 0, minutes = 0) => new Date(2026, 9, day, hours, minutes) // local time
@@ -93,5 +93,27 @@ describe('scheduleFrom', () => {
     expect(scheduleFrom([{ id: 'made-up', title: '[FREE] Rich Amiri Type Beat - "Late Nights"', at: at.toISOString(), status: 'scheduled' }])).toEqual([
       { beat: 'Late Nights', day: '2026-10-29', time: '23:30', status: 'scheduled' },
     ])
+  })
+})
+
+describe('uploadSlot', () => {
+  const videos = [booked('2026-10-28'), booked('2026-10-29')]
+
+  it('takes the time picked in the beat details', () => {
+    expect(uploadSlot('2026-10-30T15:30', videos, october(28, 9), SIX_PM)).toEqual({ at: october(30, 15, 30), moved: false })
+  })
+
+  it('takes the next free day at the daily time when none was picked', () => {
+    expect(uploadSlot('', videos, october(28, 9), SIX_PM)).toEqual({ at: october(30, 18), moved: false })
+  })
+
+  it('moves a picked time that has gone, or is less than 15 minutes away, to the next free day', () => {
+    expect(uploadSlot('2026-10-28T08:00', videos, october(28, 9), SIX_PM)).toEqual({ at: october(30, 18), moved: true })
+    expect(uploadSlot('2026-10-30T09:10', [], october(30, 9), SIX_PM)).toEqual({ at: october(30, 18), moved: true })
+  })
+
+  it("skips today's slot when it's less than 15 minutes away", () => {
+    expect(uploadSlot('', [], october(28, 17, 50), SIX_PM)).toEqual({ at: october(29, 18), moved: false })
+    expect(uploadSlot('', [], october(28, 17, 40), SIX_PM)).toEqual({ at: october(28, 18), moved: false })
   })
 })

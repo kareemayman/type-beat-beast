@@ -13,12 +13,16 @@ describe('cleanRunRequest', () => {
     cover: 'C:\\Users\\me\\Desktop\\rich amiri_.jpg',
     bsFile: 'mp3',
     collabs: ['welcomeCarson'],
+    videoTitle: '',
+    publishAt: '',
   }
 
   it('lets a well-formed request through', () => {
     expect(cleanRunRequest(good)).toEqual(good)
     expect(cleanRunRequest({ ...good, tagIndex: null, stems: false, bsFile: 'wav' })).toEqual({ ...good, tagIndex: null, stems: false, bsFile: 'wav' })
     expect(cleanRunRequest({ ...good, cover: 'D:\\Covers\\art.PNG' })).toEqual({ ...good, cover: 'D:\\Covers\\art.PNG' })
+    const youTube = { videoTitle: 'Flowers (prod. kriko)', publishAt: '2026-10-30T15:30' }
+    expect(cleanRunRequest({ ...good, ...youTube })).toEqual({ ...good, ...youTube })
   })
 
   it('turns away anything else', () => {
@@ -41,6 +45,10 @@ describe('cleanRunRequest', () => {
       { ...good, collabs: Array(11).fill('sky') },
       { ...good, artist: '  ' },
       { ...good, artist: 7 },
+      { ...good, videoTitle: undefined },
+      { ...good, videoTitle: 'x'.repeat(201) },
+      { ...good, publishAt: 'tomorrow' },
+      { ...good, publishAt: '2026-10-30' },
     ]) {
       expect(cleanRunRequest(bad)).toBeNull()
     }
@@ -57,7 +65,7 @@ describe('cleanRunRequest', () => {
 
 describe('isRealStep', () => {
   it('knows which steps the main process does', () => {
-    expect(['wav', 'mp3', 'rar', 'bs', 'publish', 'ytv', 'tidy'].every(isRealStep)).toBe(true)
-    expect(['yts', 'nope'].some(isRealStep)).toBe(false)
+    expect(['wav', 'mp3', 'rar', 'bs', 'publish', 'ytv', 'yts', 'tidy'].every(isRealStep)).toBe(true)
+    expect(['nope', 'run'].some(isRealStep)).toBe(false)
   })
 })

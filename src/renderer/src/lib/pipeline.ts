@@ -1,10 +1,9 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { AudioWaveform, CalendarClock, Clapperboard, Music2, Package, Sparkles, Store, type LucideIcon } from 'lucide-react'
 import type { Collab, Done, RealStep, RunRequest, StepResult } from '../../../shared/api'
+import { forgetSchedule } from './youtubeSchedule'
 
-// The renders, the stems, BeatStars, the YouTube video and tidying up are real: the main process does them
-// (src/main/run.ts). The YouTube upload is still simulated with made-up timings; DEMO marks the places that say so.
-export const DEMO = true
+// Every step is real: the main process does it (src/main/run.ts), and the page shows it as it goes.
 
 export type StepId = 'wav' | 'mp3' | 'rar' | 'bs' | 'ytv' | 'yts' | 'tidy'
 export type StepStatus = 'queued' | 'running' | 'needs' | 'done' | 'failed' | 'skipped'
@@ -19,6 +18,7 @@ export interface StepState {
   error?: string // why a real step failed
   approved?: boolean // BeatStars: the user OK'd the draft, so the step is publishing it
   collabs?: Collab[] // BeatStars: the accounts it picked as collaborators, for the review
+  publishAt?: string // YouTube: when the video goes live, an ISO time
 }
 
 export interface LogContext {
@@ -56,11 +56,7 @@ export const STEPS: StepDef[] = [
     needs: 'Your turn: check BeatStars before it goes live',
   },
   { id: 'ytv', short: 'YouTube video', icon: Clapperboard, real: true, seconds: 6, running: () => 'Pressing the video…' },
-  {
-    id: 'yts', short: 'Schedule', icon: CalendarClock, real: false, seconds: 6, demoTicks: 8,
-    running: () => 'Finding a slot…',
-    log: () => ['Found the next free slot', 'Uploaded and scheduled'],
-  },
+  { id: 'yts', short: 'Schedule', icon: CalendarClock, real: true, seconds: 20, running: () => 'Uploading to YouTube…' },
   { id: 'tidy', short: 'Tidy up', icon: Sparkles, real: true, seconds: 1, running: () => 'Sweeping up…' },
 ]
 
@@ -86,7 +82,7 @@ export function currentStep(steps: StepState[]): number {
 
 type Action =
   | { type: 'run' | 'tick' | 'approve' | 'retry' | 'reset'; now: number; stems: boolean }
-  | { type: 'finish'; index: number; log: string[]; collabs?: Collab[]; now: number; stems: boolean }
+  | { type: 'finish'; index: number; log: string[]; collabs?: Collab[]; publishAt?: string; now: number; stems: boolean }
   | { type: 'fail'; index: number; error: string }
 
 // "Pack stems" shows as skipped ahead of time when stems are off.
@@ -121,7 +117,8 @@ function reducer(steps: StepState[], action: Action): StepState[] {
       return next
     }
     // Publishing adds its lines to the fill-in's.
-    next[action.index] = { ...step, status: 'done', progress: 100, seconds, log: step.approved ? [...(step.log ?? []), ...action.log] : action.log }
+    const log = step.approved ? [...(step.log ?? []), ...action.log] : action.log
+    next[action.index] = { ...step, status: 'done', progress: 100, seconds, log, publishAt: action.publishAt }
     startAfter(next, action.index, action.now, action.stems)
     return next
   }
@@ -208,7 +205,12 @@ export function usePipeline({ stems, paused }: { stems: boolean; paused: boolean
       const result: StepResult = await window.api.runStep(runId.current, realStep)
       if (asOf !== generation.current) return
       if (result.ok && realStep === 'tidy') runId.current = null // the run is over in the main process
-      dispatch(result.ok ? { type: 'finish', index, log: result.log, collabs: result.collabs, now: Date.now(), stems: runRequest.stems } : { type: 'fail', index, error: result.error })
+      if (result.ok && realStep === 'yts') forgetSchedule() // the Schedule screen shows the new video
+      dispatch(
+        result.ok
+          ? { type: 'finish', index, log: result.log, collabs: result.collabs, publishAt: result.publishAt, now: Date.now(), stems: runRequest.stems }
+          : { type: 'fail', index, error: result.error },
+      )
     })()
   }, [startKey, index, realStep])
 

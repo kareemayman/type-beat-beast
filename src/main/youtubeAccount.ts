@@ -188,17 +188,32 @@ async function askGoogle(form: Record<string, string>): Promise<Tokens | { error
   }
 }
 
-// A GET from the YouTube API: its answer, or an error saying why there isn't one.
-async function apiGet(accessToken: string, path: string): Promise<unknown> {
-  let response: Response
+// A request's options, with its headers as a plain object.
+export type Init = Omit<RequestInit, 'headers'> & { headers?: Record<string, string> }
+
+// Sends a request to YouTube with an access token. Throws with a message for the user when YouTube can't be reached
+// or takes too long; one stopped by its own signal (the run's Stop) throws as it is.
+async function send(url: string, accessToken: string, init: Init): Promise<Response> {
   try {
-    response = await fetch(`${API}/${path}`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: timeLimit() })
-  } catch {
+    return await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${accessToken}` } })
+  } catch (error) {
+    const name = error instanceof Error ? error.name : ''
+    if (name === 'TimeoutError') throw new Error('YouTube took too long to answer. Retry.')
+    if (name === 'AbortError') throw error
     throw new Error(OFFLINE)
   }
+}
+
+// YouTube's answer, read as JSON, or an error with YouTube's reason when it said no.
+export async function answerOf(response: Response): Promise<unknown> {
   const answer = (await response.json().catch(() => ({}))) as { error?: { message?: string } }
   if (!response.ok) throw new Error(`YouTube said no: ${answer.error?.message ?? `HTTP ${response.status}`}`)
   return answer
+}
+
+// A GET from the YouTube API: its answer, or an error saying why there isn't one.
+async function apiGet(accessToken: string, path: string): Promise<unknown> {
+  return answerOf(await send(`${API}/${path}`, accessToken, { signal: timeLimit() }))
 }
 
 // The channel the login reaches. When the Google account has several, Google asks which one during the sign-in.
@@ -248,13 +263,24 @@ export async function youTubeAccount(): Promise<YouTubeAccount> {
   return connected(login)
 }
 
+// The access token for a request: the latest one, or a fresh one from the saved login when it's running out.
+async function accessToken(): Promise<string> {
+  const account = await youTubeAccount()
+  if (!account.ok) throw new Error(account.error)
+  if (!account.connected || !access) throw new Error('Connect YouTube in Settings first.')
+  return access.token
+}
+
 // A GET from the YouTube API with the saved login, for reading the channel (youtubeChannel.ts). Throws with a message
 // for the user when it can't.
 export async function youTubeGet(path: string): Promise<unknown> {
-  const account = await youTubeAccount() // gets a fresh access token when the last one is running out
-  if (!account.ok) throw new Error(account.error)
-  if (!account.connected || !access) throw new Error('Connect YouTube in Settings first.')
-  return apiGet(access.token, path)
+  return apiGet(await accessToken(), path)
+}
+
+// Any request to YouTube with the saved login, for the upload (youtubeUpload.ts). Throws with a message for the user
+// when there's no login or YouTube can't be reached; what YouTube answers is the caller's to read (answerOf).
+export async function withLogin(url: string, init: Init = {}): Promise<Response> {
+  return send(url, await accessToken(), init)
 }
 
 // Keeps only what's left once Google has ended something, and says why.

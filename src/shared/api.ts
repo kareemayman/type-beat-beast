@@ -19,6 +19,8 @@ export interface RunRequest {
   cover: string // the cover image, BeatStars' artwork
   bsFile: 'mp3' | 'wav' // BeatStars' tagged file: the tagged MP3, or none, so BeatStars tags the preview itself
   collabs: string[] // the collaborators as the file name has them, for BeatStars' collabs section
+  videoTitle: string // the YouTube title picked for this beat, or '' for Settings' template
+  publishAt: string // when the video goes live, "YYYY-MM-DDTHH:MM" local time, or '' for the next free day
 }
 
 // A collaborator on BeatStars: the name the app searched for, and what BeatStars showed for the account it picked,
@@ -30,8 +32,8 @@ export interface Collab {
 }
 
 // The steps the main process does: both renders, the stems, BeatStars (filling in, then publishing once the user
-// says so), the YouTube video and tidying up. The YouTube upload is still simulated in the page.
-export type RealStep = 'wav' | 'mp3' | 'rar' | 'bs' | 'publish' | 'ytv' | 'tidy'
+// says so), the YouTube video and its upload, and tidying up.
+export type RealStep = 'wav' | 'mp3' | 'rar' | 'bs' | 'publish' | 'ytv' | 'yts' | 'tidy'
 
 export type RunStart = { ok: true; id: string } | { ok: false; error: string }
 export type Done = { ok: true } | { ok: false; error: string }
@@ -58,8 +60,9 @@ export type VideoDetailsResult = { ok: true; details: VideoDetails } | { ok: fal
 
 // The channel's live and scheduled videos, or why there are none: YouTube isn't connected, or couldn't be asked.
 export type ScheduleResult = { ok: true; videos: ChannelVideo[] } | { ok: false; signedOut: boolean; error: string }
-// A step's answer: lines for the step log (and, from BeatStars, the collaborators it picked), or why it failed.
-export type StepResult = { ok: true; log: string[]; collabs?: Collab[] } | { ok: false; error: string }
+// A step's answer: lines for the step log (and, from BeatStars, the collaborators it picked; from the YouTube upload,
+// when the video goes live, an ISO time), or why it failed.
+export type StepResult = { ok: true; log: string[]; collabs?: Collab[]; publishAt?: string } | { ok: false; error: string }
 
 // The contract between the React app and the preload: everything React is allowed to use is listed here.
 export interface Api {

@@ -3,7 +3,8 @@ import { Check, Hand, SkipForward, X } from 'lucide-react'
 import Card from '../../components/Card'
 import Mascot, { MASCOT_NAMES, type MascotKind, type MascotMood } from '../../components/Mascot'
 import { beatSeconds } from '../../lib/beat'
-import { DEMO, STEPS, displayStatus, type LogContext, type Phase, type StepState, type StepStatus } from '../../lib/pipeline'
+import { formatTime } from '../../../../shared/schedule'
+import { STEPS, displayStatus, type LogContext, type Phase, type StepState, type StepStatus } from '../../lib/pipeline'
 import styles from './Pipeline.module.css'
 
 // The 7 steps are laid out like a game level: nodes 112 px apart, every other one 22 px lower.
@@ -28,6 +29,13 @@ const STATUS_COLOR: Record<Phase | StepStatus, string> = {
   idle: 'var(--text2)', queued: 'var(--text2)', skipped: 'var(--text2)',
 }
 const MOOD: Record<Phase, MascotMood> = { running: 'cook', needs: 'wait', failed: 'fail', done: 'done', idle: 'idle' }
+const UPLOAD = STEPS.findIndex((step) => step.id === 'yts')
+
+// When the video goes live, in this PC's time: "Thu 29 Oct at 18:00"
+function liveAt(iso: string): string {
+  const at = new Date(iso)
+  return `${at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${formatTime({ hours: at.getHours(), minutes: at.getMinutes() })}`
+}
 
 interface PipelineProps {
   name: string
@@ -41,12 +49,11 @@ interface PipelineProps {
   mascot: MascotKind
   producerMode: boolean
   reduceMotion: boolean
-  publishTime: string
   ctx: LogContext
 }
 
 export default function Pipeline(props: PipelineProps) {
-  const { name, steps, phase, current, selected, onSelect, stems, bpm, mascot, producerMode, reduceMotion: rm, publishTime, ctx } = props
+  const { name, steps, phase, current, selected, onSelect, stems, bpm, mascot, producerMode, reduceMotion: rm, ctx } = props
   const box = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
 
@@ -61,18 +68,19 @@ export default function Pipeline(props: PipelineProps) {
 
   const b = beatSeconds(bpm).toFixed(3)
   const firstQueued = steps.findIndex((step, i) => displayStatus(step, i, stems) === 'queued')
+  const live = steps[UPLOAD].publishAt
   const headline =
     phase === 'running' ? STEPS[current].running(ctx, steps[current])
     : phase === 'needs' ? STEPS[current].needs
     : phase === 'failed' ? (steps[current].error ?? STEPS[current].failed)
-    : phase === 'done' ? (DEMO ? "Done. It's live on BeatStars and the files are in the beat folder; the YouTube upload was a demo." : `Every step done. Scheduled for tomorrow ${publishTime}.`)
+    : phase === 'done' ? (live ? `Done. Live on BeatStars, and on YouTube ${liveAt(live)}.` : 'Every step done.')
     : name ? 'Ready when you are. Hit Run.'
     : 'Drop a project and hit Run.'
   const count = phase === 'done' ? STEPS.length : phase === 'idle' ? 0 : current + 1
   const bubble = { needs: 'your turn!', done: 'cooked!', failed: 'uh oh…', idle: `${MASCOT_NAMES[mascot]} is ready`, running: `${MASCOT_NAMES[mascot]} is cooking` }[phase]
 
   return (
-    <Card className={styles.card} aria-label="Pipeline" sticker={DEMO ? 'YouTube upload is a demo' : undefined} stickerColor="var(--violet)" stickerTilt="var(--tilt-2)">
+    <Card className={styles.card} aria-label="Pipeline">
       <div className={styles.head}>
         <div className={styles.titles}>
           <h1 className={styles.name}>{name || 'No beat yet'}</h1>

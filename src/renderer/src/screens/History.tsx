@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
 import { Activity, CircleAlert, CircleCheck, CloudUpload, Disc3, FolderOpen, Hand, type LucideIcon } from 'lucide-react'
-import { addDays, dayKey, formatTime, fromDayKey, nextFreeSlot, parseTime, type ScheduledVideo } from '../../../shared/schedule'
+import { addDays, dayKey, formatTime, fromDayKey, parseTime, type ScheduledVideo } from '../../../shared/schedule'
 import { coverStripes, type Beat } from '../lib/beat'
 import { demoRuns, demoVideos } from '../lib/demo'
-import { DEMO, STEPS, displayStatus, mmss, type Pipeline, type StepStatus } from '../lib/pipeline'
+import { STEPS, displayStatus, mmss, type Pipeline, type StepStatus } from '../lib/pipeline'
 import { useSettings } from '../lib/settings'
 import { useToast } from '../lib/toasts'
 import styles from './History.module.css'
@@ -74,16 +74,16 @@ export default function History({ beat, pipeline }: HistoryProps) {
   const videos = demoVideos(now, time)
   const rows: Row[] = []
 
-  // The beat on New beat, as it goes. A finished demo run takes the next free slot, like the Pipeline says.
+  // The beat on New beat, as it goes. Once done, it shows when its video goes live on YouTube.
   if (beat.fileName) {
     const { steps, phase, current } = pipeline
-    const next = nextFreeSlot(videos, now, time)
+    const live = steps[UPLOAD_STEP].publishAt
     const result: Record<typeof phase, Result> = {
       idle: { color: 'var(--yellow)', icon: Disc3, label: 'Ready to run' },
       running: { color: 'var(--orange)', icon: Activity, label: 'Cooking now' },
       needs: { color: 'var(--sky)', icon: Hand, label: 'Waiting on you' },
       failed: { color: 'var(--rose)', icon: CircleAlert, label: `${STEPS[current].short} failed` },
-      done: { color: 'var(--green)', icon: CircleCheck, label: `Scheduled · ${weekday(next)} ${at}` },
+      done: { color: 'var(--green)', icon: CircleCheck, label: live ? `Scheduled · ${weekday(new Date(live))} ${clock(new Date(live))}` : 'Done' },
     }
     const started = steps[0].startedAt
     rows.push({
@@ -151,7 +151,7 @@ export default function History({ beat, pipeline }: HistoryProps) {
         })}
       </div>
 
-      {DEMO && <p className={styles.demo}>Demo runs for now, except the top one when a beat is loaded. Real runs get saved once the steps are real.</p>}
+      <p className={styles.demo}>Demo runs for now, except the top one when a beat is loaded. Real runs get saved in a later step.</p>
     </div>
   )
 }

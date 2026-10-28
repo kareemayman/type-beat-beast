@@ -1,9 +1,9 @@
 // What the app sends YouTube for a beat's video, from the user's templates in Settings (see "YouTube title" and
 // "YouTube description" under Decisions in CLAUDE.md).
 import { capitalizeWords } from './beatstars'
-import type { BeatKey } from './parseBeatName'
+import { parseKey, type BeatKey } from './parseBeatName'
 
-// YouTube's limits: a title up to 100 characters, a description up to 5,000.
+// YouTube's limits: a title up to 100 characters, a description up to 5,000 bytes, and neither may hold "<" or ">".
 export const VIDEO_TITLE_LIMIT = 100
 export const DESCRIPTION_LIMIT = 5000
 
@@ -36,6 +36,30 @@ export function videoDescription(template: string, values: VideoValues): string 
 }
 
 const prepared = (values: VideoValues): VideoValues => ({ ...values, beatName: capitalizeWords(values.beatName), artist: values.artist.trim() })
+
+// A beat's values for the templates, from its details: the page has them in the beat details, the main process in the
+// run's request. The BeatStars link only exists once BeatStars has published.
+export function beatValues(beat: { name: string; artist: string; bpm: string | number; key: string; collabs: string[] }, producer: string, beatStarsLink = ''): VideoValues {
+  const key = parseKey(beat.key)
+  return {
+    beatName: beat.name,
+    artist: beat.artist,
+    bpm: String(beat.bpm),
+    key: key ? descriptionKey(key) : beat.key,
+    credits: credits(producer, beat.collabs),
+    beatStarsLink,
+  }
+}
+
+// Why YouTube would turn a title or description down, or null when it wouldn't.
+export function videoTextProblem(title: string, description: string): string | null {
+  if (!title.trim()) return 'The YouTube title is empty. Fill it in the beat details (More → YouTube title).'
+  if ([...title].length > VIDEO_TITLE_LIMIT) return `The YouTube title is over ${VIDEO_TITLE_LIMIT} characters. Shorten it in the beat details (More → YouTube title).`
+  if (/[<>]/.test(title)) return 'YouTube titles can\'t have "<" or ">". Change the title in the beat details (More → YouTube title).'
+  if (new TextEncoder().encode(description).length > DESCRIPTION_LIMIT) return 'The YouTube description is too long: YouTube takes up to 5,000 bytes. Shorten the template in Settings → YouTube.'
+  if (/[<>]/.test(description)) return 'YouTube descriptions can\'t have "<" or ">". Change the template in Settings → YouTube.'
+  return null
+}
 
 // The credits line's inside: "prod. kriko", or "prod. kriko x welcomeCarson" (" x " between every name), with the
 // collaborators as the file name spells them.

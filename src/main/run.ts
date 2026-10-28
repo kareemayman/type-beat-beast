@@ -1,6 +1,5 @@
-// A beat's run in the main process: the steps that are real so far (both renders, the stems, BeatStars, the YouTube
-// video, tidying up). The page asks for one step at a time, so it can show each as it goes, retry a failed one, or
-// stop the run.
+// A beat's run in the main process: both renders, the stems, BeatStars, the YouTube video and its upload, tidying up.
+// The page asks for one step at a time, so it can show each as it goes, retry a failed one, or stop the run.
 import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdtemp, rename, rm, unlink, writeFile } from 'node:fs/promises'
@@ -10,7 +9,9 @@ import type { Done, RealStep, RunRequest, RunStart, StepResult } from '../shared
 import { beatStarsKey, beatStarsTitle, collabAccountFor } from '../shared/beatstars'
 import { parseKey } from '../shared/parseBeatName'
 import type { MixerTrack } from '../shared/project'
+import { parseTime, scheduleFrom, uploadSlot } from '../shared/schedule'
 import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
+import { beatValues, videoDescription, videoTextProblem, videoTitle } from '../shared/youtube'
 import { beatFiles, createBeatFolder, type BeatFiles } from './beatFolder'
 import { completeTrack, fillInTrack, firstLine, openDraft, publishTrack, type Draft, type TrackUpload } from './beatstarsUpload'
 import { openUploadBrowser, type UploadBrowser } from './browser'
@@ -20,6 +21,9 @@ import { renderTagged, renderUntagged, type RenderJob } from './render'
 import { loadSettings } from './settings'
 import { findPacker, packStems, stemNames, type Stem } from './stems'
 import { makeVideo } from './video'
+import { youTubeGet } from './youtubeAccount'
+import { channelVideos } from './youtubeChannel'
+import { addToPlaylist, uploadVideo } from './youtubeUpload'
 
 interface Run {
   id: string
@@ -31,12 +35,14 @@ interface Run {
   stems: Stem[] | null // what the split render wrote, waiting to be packed
   archive: string | null // the packed stems (.rar, or .zip without WinRAR)
   bs: { browser: UploadBrowser | null; draft: Draft } | null // the BeatStars window and draft, once that step starts
+  link: string | null // the beat's BeatStars link, from its confirmation, for the YouTube description
   video: string | null // the YouTube video, in the work folder, until the run's temporary files go
+  uploaded: { id: string; publishAt: string; playlists: string[] } | null // on YouTube, and the playlists it's in so far
   busy: Promise<unknown> | null // the step in progress
 }
 
 const runs = new Map<string, Run>()
-const REAL_STEPS: RealStep[] = ['wav', 'mp3', 'rar', 'bs', 'publish', 'ytv', 'tidy']
+const REAL_STEPS: RealStep[] = ['wav', 'mp3', 'rar', 'bs', 'publish', 'ytv', 'yts', 'tidy']
 
 // The page's request, checked like any input from the page: only a well-formed one gets through. The cover gets
 // uploaded to BeatStars, so only an image file passes.
@@ -49,7 +55,11 @@ export function cleanRunRequest(value: unknown): RunRequest | null {
   // Names that get typed into BeatStars: a few short ones.
   const collabs = Array.isArray(v.collabs) && v.collabs.length <= 10 && v.collabs.every((c) => typeof c === 'string' && c.trim() && c.length <= 60) ? (v.collabs as string[]) : null
   if (!collabs || typeof v.artist !== 'string' || !v.artist.trim() || v.artist.length > 60) return null
-  return { project: v.project, beatName: v.beatName, tagIndex, stems: v.stems, artist: v.artist, bpm, key: v.key, cover: v.cover, bsFile: v.bsFile, collabs }
+  // YouTube's: a title of its own (or '' for the template) and a time ('' for the next free day).
+  if (typeof v.videoTitle !== 'string' || v.videoTitle.length > 200) return null
+  if (typeof v.publishAt !== 'string' || (v.publishAt && !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v.publishAt))) return null
+  const { videoTitle, publishAt } = v
+  return { project: v.project, beatName: v.beatName, tagIndex, stems: v.stems, artist: v.artist, bpm, key: v.key, cover: v.cover, bsFile: v.bsFile, collabs, videoTitle, publishAt }
 }
 
 export const isRealStep = (value: unknown): value is RealStep => REAL_STEPS.includes(value as RealStep)
@@ -71,7 +81,9 @@ export async function startRun(request: RunRequest, backupFile: string): Promise
     stems: null,
     archive: null,
     bs: null,
+    link: null,
     video: null,
+    uploaded: null,
     busy: null,
     job: {
       flPath: fl.path,
@@ -94,9 +106,11 @@ export async function runStep(id: string, step: RealStep): Promise<StepResult> {
   try {
     run.busy = STEPS[step](run)
     const log = (await run.busy) as string[]
-    // BeatStars' answer also says which accounts it picked as collaborators, for the review.
+    // BeatStars' answer also says which accounts it picked as collaborators, for the review; YouTube's, when the video
+    // goes live.
     const collabs = step === 'bs' ? run.bs?.draft.collabs : undefined
-    return { ok: true, log, ...(collabs && { collabs }) }
+    const publishAt = step === 'yts' ? run.uploaded?.publishAt : undefined
+    return { ok: true, log, ...(collabs && { collabs }), ...(publishAt && { publishAt }) }
   } catch (error) {
     return { ok: false, error: run.abort.signal.aborted ? 'Stopped.' : error instanceof Error ? error.message : String(error) }
   } finally {
@@ -137,6 +151,11 @@ export async function showBeatStars(id: string): Promise<Done> {
 const project = (run: Run) => basename(run.request.project, extname(run.request.project))
 const took = (since: number) => `${Math.round((Date.now() - since) / 1000)} s`
 const minutes = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+// "Thu 29 Oct at 18:00", in this PC's time
+const goesLive = (iso: string) => {
+  const at = new Date(iso)
+  return `${at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+}
 
 const STEPS: Record<RealStep, (run: Run) => Promise<string[]>> = {
   // The untagged WAV, plus the stems when they're on, from one render of a copy with the tag muted.
@@ -214,6 +233,7 @@ const STEPS: Record<RealStep, (run: Run) => Promise<string[]>> = {
       // Back on the draft, in case the user looked around in the window or it had closed.
       if (browser.page.url() !== bs.draft.url) await openDraft(browser.page, bs.draft.url)
       const link = await publishTrack(browser.page)
+      run.link = link
       await browser.close()
       return ['Published on BeatStars', link ? `Link: ${link}` : "BeatStars' confirmation didn't show the track's link"]
     } catch (error) {
@@ -235,13 +255,49 @@ const STEPS: Record<RealStep, (run: Run) => Promise<string[]>> = {
     ]
   },
 
-  // The end of the run: its temporary files go. The .flp and the cover move into the beat folder only once
-  // YouTube is real too and everything has published.
+  // YouTube: the video goes up with its title, the description from the template (with BeatStars' link), and the tags
+  // and category copied in Settings, private until its time: the one picked in the beat details, or the next free day
+  // on the channel, worked out now, so it's never stale. Then it joins the latest video's playlists. Retried after
+  // the upload went through, only what's left is done, so the video can't go up twice.
+  async yts(run) {
+    if (!run.video) throw new Error('The video comes from the step before. Start over to make it.')
+    const settings = (await loadSettings()) ?? DEFAULT_SETTINGS
+    const details = settings.videoDetails
+    if (!details) throw new Error('Copy the upload details first (Settings → YouTube → Copy from latest video), then retry.')
+    const log: string[] = []
+    let uploaded = run.uploaded
+    if (!uploaded) {
+      const { beatName, artist, bpm, key, collabs } = run.request
+      const values = beatValues({ name: beatName, artist, bpm, key, collabs }, settings.producerName, run.link ?? '')
+      const title = run.request.videoTitle || videoTitle(settings.videoTitle, values)
+      const description = videoDescription(settings.videoDescription, values)
+      const problem = videoTextProblem(title, description)
+      if (problem) throw new Error(problem)
+      const time = parseTime(settings.publishTime) ?? { hours: 18, minutes: 0 }
+      const slot = uploadSlot(run.request.publishAt, scheduleFrom(await channelVideos(youTubeGet)), new Date(), time)
+      if (slot.moved) log.push('The time picked in the beat details was too close or gone, so it goes out on the next free day')
+      const started = Date.now()
+      const video = await uploadVideo({ file: run.video, title, description, tags: details.tags, categoryId: details.category.id, publishAt: slot.at }, run.abort.signal)
+      uploaded = run.uploaded = { ...video, playlists: [] }
+      log.push(`Uploaded "${title}" in ${took(started)}`)
+      if (!run.link) log.push("BeatStars didn't show the beat's link, so add it to the description in YouTube Studio")
+    }
+    for (const playlist of details.playlists) {
+      if (uploaded.playlists.includes(playlist.id)) continue
+      await addToPlaylist(uploaded.id, playlist.id)
+      uploaded.playlists.push(playlist.id)
+      log.push(`Added to the playlist ${playlist.title}`)
+    }
+    return [...log, `Goes live ${goesLive(uploaded.publishAt)}`, `In YouTube Studio: https://studio.youtube.com/video/${uploaded.id}/edit`]
+  },
+
+  // The end of the run: its temporary files go, the video with them. The .flp and the cover move into the beat folder
+  // in a later step of the plan.
   async tidy(run) {
     await run.bs?.browser?.close().catch(() => {})
     await rm(run.job.work, { recursive: true, force: true })
     runs.delete(run.id)
-    return ['Cleared the temporary files', `Everything is in ${run.files.folder}`, 'The .flp and cover stay put until YouTube is real too']
+    return ['Cleared the temporary files', `Everything is in ${run.files.folder}`, 'The .flp and cover stay where they are for now']
   },
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from './settings'
-import { credits, descriptionKey, fillTemplate, videoDescription, videoTitle, type VideoValues } from './youtube'
+import { beatValues, credits, descriptionKey, fillTemplate, videoDescription, videoTextProblem, videoTitle, type VideoValues } from './youtube'
 
 const roadster: VideoValues = {
   beatName: 'roadster',
@@ -57,5 +57,35 @@ describe('descriptionKey', () => {
     expect(descriptionKey({ tonic: 'C#', mode: 'minor' })).toBe('C#min')
     expect(descriptionKey({ tonic: 'C', mode: 'major' })).toBe('Cmaj')
     expect(descriptionKey({ tonic: 'Eb', mode: null })).toBe('Eb')
+  })
+})
+
+describe('beatValues', () => {
+  it("takes a beat's details as the page and the run's request have them", () => {
+    const beat = { name: 'late nights', artist: 'Rich Amiri', bpm: 105, key: 'C# min', collabs: ['welcomeCarson'] }
+    expect(beatValues(beat, 'kriko', 'https://bsta.rs/fLWlVt')).toEqual({
+      beatName: 'late nights',
+      artist: 'Rich Amiri',
+      bpm: '105',
+      key: 'C#min',
+      credits: 'prod. kriko x welcomeCarson',
+      beatStarsLink: 'https://bsta.rs/fLWlVt',
+    })
+  })
+})
+
+describe('videoTextProblem', () => {
+  const description = videoDescription(DEFAULT_SETTINGS.videoDescription, roadster)
+
+  it("passes the user's title and description", () => {
+    expect(videoTextProblem(videoTitle(DEFAULT_SETTINGS.videoTitle, roadster), description)).toBeNull()
+  })
+
+  it('turns down what YouTube would', () => {
+    expect(videoTextProblem(' ', description)).toMatch(/empty/)
+    expect(videoTextProblem('x'.repeat(101), description)).toMatch(/over 100 characters/)
+    expect(videoTextProblem('Roadster <3', description)).toMatch(/can't have/)
+    expect(videoTextProblem('Roadster', '💰'.repeat(1251))).toMatch(/5,000 bytes/) // 4 bytes each
+    expect(videoTextProblem('Roadster', 'Buy 2 <get> 1')).toMatch(/can't have/)
   })
 })

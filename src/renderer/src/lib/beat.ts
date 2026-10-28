@@ -1,6 +1,6 @@
-import { parseKey, type BeatKey } from '../../../shared/parseBeatName'
+import type { BeatKey } from '../../../shared/parseBeatName'
 import type { MixerTrack, ProjectInfo } from '../../../shared/project'
-import { credits, descriptionKey, type VideoValues } from '../../../shared/youtube'
+import { beatValues, type VideoValues } from '../../../shared/youtube'
 
 export interface Cover {
   url: string // blob: URL for the preview
@@ -87,17 +87,9 @@ export function longKey(key: string): string {
   return key.replace(/ min$/, ' minor').replace(/ maj$/, ' major')
 }
 
-// The beat's values for the YouTube templates. The BeatStars link only exists once BeatStars has published.
+// The beat's values for the YouTube templates, worked out the same way the main process does for the upload.
 export function videoValues(beat: Beat, producer: string, beatStarsLink = ''): VideoValues {
-  const key = parseKey(beat.key)
-  return {
-    beatName: beat.name,
-    artist: beat.artist,
-    bpm: beat.bpm,
-    key: key ? descriptionKey(key) : beat.key,
-    credits: credits(producer, beat.collabs),
-    beatStarsLink,
-  }
+  return beatValues(beat, producer, beatStarsLink)
 }
 
 export function isValidBpm(bpm: string): boolean {

@@ -78,6 +78,16 @@ export function slotOn(day: Date, time: Time): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), time.hours, time.minutes)
 }
 
+// When an upload goes live: the time picked in the beat details ("YYYY-MM-DDTHH:MM", local), or else the next free
+// day at the daily time. YouTube needs the time ahead, so one less than 15 minutes away, or gone by the time the run
+// reaches the upload, moves to the next free day too (`moved` says so).
+export function uploadSlot(picked: string, videos: ScheduledVideo[], now: Date, time: Time): { at: Date; moved: boolean } {
+  const soon = new Date(now.getTime() + 15 * 60_000)
+  const chosen = picked ? new Date(picked) : null
+  if (chosen && chosen > soon) return { at: chosen, moved: false }
+  return { at: nextFreeSlot(videos, soon, time), moved: chosen !== null }
+}
+
 // The first slot that's still ahead and has no video on its day. A failed upload keeps its day, so its
 // retry can still go out then.
 export function nextFreeSlot(videos: ScheduledVideo[], now: Date, time: Time): Date {

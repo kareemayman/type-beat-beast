@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { beatStarsTitle } from '../../shared/beatstars'
 import { parseKey } from '../../shared/parseBeatName'
+import { videoTextProblem, videoTitle } from '../../shared/youtube'
 import Celebration, { type Burst } from './components/Celebration'
 import { pickMascot, type MascotKind } from './components/Mascot'
 import Rail, { type Screen } from './components/Rail'
 import TitleBar from './components/TitleBar'
-import { beatSeconds, emptyBeat, isValidBpm, tagTrack, type Beat } from './lib/beat'
+import { beatSeconds, emptyBeat, isValidBpm, tagTrack, videoValues, type Beat } from './lib/beat'
 import { useDocumentHidden, useKonami, useLateNight, useReducedMotion, useTheme } from './lib/environment'
-import { DEMO, STEPS, usePipeline } from './lib/pipeline'
-import { useSettings } from './lib/settings'
+import { STEPS, usePipeline } from './lib/pipeline'
+import { useSettings, type Settings as AppSettings } from './lib/settings'
 import { useToast } from './lib/toasts'
 import History from './screens/History'
 import NewBeat from './screens/new-beat/NewBeat'
@@ -27,6 +28,20 @@ function beatStarsProblem(beat: Beat): string | null {
   if (!beatStarsTitle(beat.name, beat.artist)) return `"${beat.name}" makes a BeatStars title over 60 characters. Shorten the beat name.`
   if (!beat.cover) return 'Drop a cover image too. BeatStars needs artwork.'
   if (!/\.(jpe?g|png|webp)$/i.test(beat.cover.path)) return 'Use a JPG, PNG or WebP cover for BeatStars.'
+  return null
+}
+
+// What the YouTube upload will need, checked before Run too: it's the last step, after BeatStars has published. A
+// title YouTube takes, the upload details copied in Settings, and a connected channel (Google ends the sign-in after
+// 7 days for now). Null when all's there.
+async function youTubeProblem(beat: Beat, settings: AppSettings): Promise<string | null> {
+  const title = beat.videoTitle || videoTitle(settings.videoTitle, videoValues(beat, settings.producerName))
+  const problem = videoTextProblem(title, '')
+  if (problem) return problem
+  if (!settings.videoDetails) return 'Copy the upload details first: Settings → YouTube → Copy from latest video.'
+  const account = await window.api.youTubeAccount()
+  if (!account.ok) return `Couldn't check YouTube: ${account.error}`
+  if (!account.connected) return account.note ? `${account.note} (Settings → YouTube)` : 'Connect YouTube first: Settings → YouTube → Connect.'
   return null
 }
 
@@ -85,13 +100,18 @@ export default function App() {
     lastPhase.current = pipeline.phase
   }, [pipeline.phase, beat.name, toast])
 
-  function run() {
-    if (pipeline.phase === 'running' || pipeline.phase === 'needs') return
+  const checking = useRef(false) // Run's YouTube check is under way, so a second press waits for it
+
+  async function run() {
+    if (pipeline.phase === 'running' || pipeline.phase === 'needs' || checking.current) return
     // A finished beat is already up, so running it again would upload it twice.
     if (pipeline.phase === 'done') return toast('info', 'This one is cooked. Press Cook another for the next beat.')
     if (!beat.fileName) return toast('info', 'Drop an FL Studio project first.')
     const problem = beatStarsProblem(beat)
     if (problem) return toast('info', problem)
+    checking.current = true
+    const youTube = await youTubeProblem(beat, settings).finally(() => (checking.current = false))
+    if (youTube) return toast('info', youTube)
     // Running with a tag track confirms it, so its name is remembered for the next beat.
     const tag = tagTrack(beat)
     if (tag) {
@@ -111,8 +131,9 @@ export default function App() {
       cover: beat.cover?.path ?? '', // beatStarsProblem made sure there is one
       bsFile: beat.bsFile,
       collabs: beat.collabs,
+      videoTitle: beat.videoTitle,
+      publishAt: beat.publishAt,
     })
-    if (DEMO) toast('info', 'Everything is for real except the YouTube upload, still a demo. BeatStars waits for your OK before publishing.')
   }
 
   // "Cook another": clear the finished beat and its cover, ready for the next project.
@@ -138,7 +159,7 @@ export default function App() {
     const onKey = (event: KeyboardEvent) => {
       if (!event.ctrlKey || event.key !== 'Enter') return
       event.preventDefault()
-      runRef.current()
+      void runRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
