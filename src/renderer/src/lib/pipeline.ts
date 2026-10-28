@@ -2,8 +2,8 @@ import { useEffect, useReducer, useRef } from 'react'
 import { AudioWaveform, CalendarClock, Clapperboard, Music2, Package, Sparkles, Store, type LucideIcon } from 'lucide-react'
 import type { Collab, Done, RealStep, RunRequest, StepResult } from '../../../shared/api'
 
-// The renders, the stems, BeatStars and tidying up are real: the main process does them (src/main/run.ts). YouTube
-// is still simulated with made-up timings until Phase 4; DEMO marks the places that say so.
+// The renders, the stems, BeatStars, the YouTube video and tidying up are real: the main process does them
+// (src/main/run.ts). The YouTube upload is still simulated with made-up timings; DEMO marks the places that say so.
 export const DEMO = true
 
 export type StepId = 'wav' | 'mp3' | 'rar' | 'bs' | 'ytv' | 'yts' | 'tidy'
@@ -55,12 +55,7 @@ export const STEPS: StepDef[] = [
     running: (_ctx, step) => (step.approved ? 'Publishing on BeatStars…' : 'Filling in BeatStars…'),
     needs: 'Your turn: check BeatStars before it goes live',
   },
-  {
-    id: 'ytv', short: 'YouTube video', icon: Clapperboard, real: false, seconds: 71, demoTicks: 20,
-    running: () => 'Pressing the video…',
-    failed: "Couldn't read the cover. Use a JPG or PNG, then retry.",
-    log: () => ['Cover + tagged MP3 going in', 'Video done, 1080p'],
-  },
+  { id: 'ytv', short: 'YouTube video', icon: Clapperboard, real: true, seconds: 6, running: () => 'Pressing the video…' },
   {
     id: 'yts', short: 'Schedule', icon: CalendarClock, real: false, seconds: 6, demoTicks: 8,
     running: () => 'Finding a slot…',

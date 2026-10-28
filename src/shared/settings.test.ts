@@ -14,6 +14,7 @@ describe('cleanSettings', () => {
       stems: false,
       bsShowChrome: false,
       wavBits: '32f',
+      videoLook: 'bars',
       publishTime: '20:30',
       artist: 'Ken Carson',
       videoTitle: '{artist} Type Beat - {beatName}',
@@ -27,7 +28,7 @@ describe('cleanSettings', () => {
   })
 
   it('drops values of the wrong shape', () => {
-    const saved = { themePref: 'blue', stems: 'yes', bsShowChrome: 1, artist: '  ', videoTitle: ' ', videoDescription: 42, mp3Rate: 320, publishTime: '25:00', producerName: '  ', tagNames: 'tag', flPath: 42, outputFolder: null }
+    const saved = { themePref: 'blue', stems: 'yes', bsShowChrome: 1, videoLook: 'blurry', artist: '  ', videoTitle: ' ', videoDescription: 42, mp3Rate: 320, publishTime: '25:00', producerName: '  ', tagNames: 'tag', flPath: 42, outputFolder: null }
     expect(cleanSettings(saved)).toEqual(DEFAULT_SETTINGS)
   })
 

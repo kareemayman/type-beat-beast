@@ -21,6 +21,9 @@ export interface VideoDetails {
   playlists: Named[] // the playlists that video is in
 }
 
+// What fills the YouTube video's 16:9 frame around the cover: a blurred, zoomed copy of it, or black.
+export type VideoLook = 'blur' | 'bars'
+
 // The app's settings. The main process keeps them in a file (src/main/settings.ts); the page reads and
 // changes them over IPC.
 export interface Settings {
@@ -33,6 +36,7 @@ export interface Settings {
   bsShowChrome: boolean // show the Chrome window while BeatStars gets filled in; off, it works out of sight
   wavBits: '16' | '24' | '32f'
   mp3Rate: '192' | '256' | '320'
+  videoLook: VideoLook
   publishTime: string // "HH:MM", local time
   artist: string // the "X" in "X Type Beat", in both titles
   videoTitle: string // the YouTube title's template (placeholders in src/shared/youtube.ts)
@@ -84,6 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
   bsShowChrome: true,
   wavBits: '24',
   mp3Rate: '320',
+  videoLook: 'blur',
   publishTime: '18:00',
   artist: 'Rich Amiri',
   videoTitle: '[FREE] {artist} Type Beat - "{beatName}"',
@@ -113,6 +118,7 @@ export function cleanSettings(values: unknown, base: Settings = DEFAULT_SETTINGS
     bsShowChrome: bool(v.bsShowChrome, base.bsShowChrome),
     wavBits: oneOf(v.wavBits, ['16', '24', '32f'], base.wavBits),
     mp3Rate: oneOf(v.mp3Rate, ['192', '256', '320'], base.mp3Rate),
+    videoLook: oneOf(v.videoLook, ['blur', 'bars'], base.videoLook),
     publishTime: typeof v.publishTime === 'string' && parseTime(v.publishTime) ? v.publishTime : base.publishTime,
     artist: typeof v.artist === 'string' && v.artist.trim() ? v.artist.trim() : base.artist,
     videoTitle: typeof v.videoTitle === 'string' && v.videoTitle.trim() ? v.videoTitle : base.videoTitle,

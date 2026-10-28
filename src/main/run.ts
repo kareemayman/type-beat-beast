@@ -1,5 +1,6 @@
-// A beat's run in the main process: the steps that are real so far (both renders, the stems, BeatStars, tidying
-// up). The page asks for one step at a time, so it can show each as it goes, retry a failed one, or stop the run.
+// A beat's run in the main process: the steps that are real so far (both renders, the stems, BeatStars, the YouTube
+// video, tidying up). The page asks for one step at a time, so it can show each as it goes, retry a failed one, or
+// stop the run.
 import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdtemp, rename, rm, unlink, writeFile } from 'node:fs/promises'
@@ -18,6 +19,7 @@ import { readProject } from './project'
 import { renderTagged, renderUntagged, type RenderJob } from './render'
 import { loadSettings } from './settings'
 import { findPacker, packStems, stemNames, type Stem } from './stems'
+import { makeVideo } from './video'
 
 interface Run {
   id: string
@@ -29,11 +31,12 @@ interface Run {
   stems: Stem[] | null // what the split render wrote, waiting to be packed
   archive: string | null // the packed stems (.rar, or .zip without WinRAR)
   bs: { browser: UploadBrowser | null; draft: Draft } | null // the BeatStars window and draft, once that step starts
+  video: string | null // the YouTube video, in the work folder, until the run's temporary files go
   busy: Promise<unknown> | null // the step in progress
 }
 
 const runs = new Map<string, Run>()
-const REAL_STEPS: RealStep[] = ['wav', 'mp3', 'rar', 'bs', 'publish', 'tidy']
+const REAL_STEPS: RealStep[] = ['wav', 'mp3', 'rar', 'bs', 'publish', 'ytv', 'tidy']
 
 // The page's request, checked like any input from the page: only a well-formed one gets through. The cover gets
 // uploaded to BeatStars, so only an image file passes.
@@ -68,6 +71,7 @@ export async function startRun(request: RunRequest, backupFile: string): Promise
     stems: null,
     archive: null,
     bs: null,
+    video: null,
     busy: null,
     job: {
       flPath: fl.path,
@@ -132,6 +136,7 @@ export async function showBeatStars(id: string): Promise<Done> {
 
 const project = (run: Run) => basename(run.request.project, extname(run.request.project))
 const took = (since: number) => `${Math.round((Date.now() - since) / 1000)} s`
+const minutes = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
 const STEPS: Record<RealStep, (run: Run) => Promise<string[]>> = {
   // The untagged WAV, plus the stems when they're on, from one render of a copy with the tag muted.
@@ -214,6 +219,20 @@ const STEPS: Record<RealStep, (run: Run) => Promise<string[]>> = {
     } catch (error) {
       throw new Error(firstLine(error))
     }
+  },
+
+  // The YouTube video: the cover over the tagged MP3, 1920×1080, with a blurred copy of the cover or black around it
+  // (Settings → Quality). It's made in the run's work folder, so it goes with the temporary files.
+  async ytv(run) {
+    const started = Date.now()
+    const { videoLook } = (await loadSettings()) ?? DEFAULT_SETTINGS
+    const out = join(run.job.work, `${project(run)}.mp4`)
+    const video = await makeVideo({ cover: run.request.cover, audio: run.files.taggedMp3, out, look: videoLook }, run.abort.signal)
+    run.video = out
+    return [
+      `${basename(run.request.cover)} over ${basename(run.files.taggedMp3)}, ${videoLook === 'blur' ? 'with a blurred background' : 'with black bars'}`,
+      `Made a ${video.width}×${video.height} video, ${minutes(video.seconds)} long, in ${took(started)}`,
+    ]
   },
 
   // The end of the run: its temporary files go. The .flp and the cover move into the beat folder only once

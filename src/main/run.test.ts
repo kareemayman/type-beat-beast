@@ -57,7 +57,7 @@ describe('cleanRunRequest', () => {
 
 describe('isRealStep', () => {
   it('knows which steps the main process does', () => {
-    expect(['wav', 'mp3', 'rar', 'bs', 'publish', 'tidy'].every(isRealStep)).toBe(true)
-    expect(['ytv', 'yts', 'nope'].some(isRealStep)).toBe(false)
+    expect(['wav', 'mp3', 'rar', 'bs', 'publish', 'ytv', 'tidy'].every(isRealStep)).toBe(true)
+    expect(['yts', 'nope'].some(isRealStep)).toBe(false)
   })
 })

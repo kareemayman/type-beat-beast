@@ -306,6 +306,17 @@ export default function Settings({ beat }: { beat: Beat }) {
                 onChange={(mp3Rate) => update({ mp3Rate })}
               />
             </Row>
+            <Row title="YouTube video" sub="What fills the frame around the cover">
+              <Segmented
+                label="YouTube video background"
+                value={settings.videoLook}
+                options={[
+                  ['blur', 'Blurred'],
+                  ['bars', 'Black bars'],
+                ]}
+                onChange={(videoLook) => update({ videoLook })}
+              />
+            </Row>
           </Card>
 
           {/* What every new beat starts with; the Options card on New beat can still change them for one beat. */}

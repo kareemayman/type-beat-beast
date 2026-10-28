@@ -29,8 +29,8 @@ export interface Collab {
 }
 
 // The steps the main process does: both renders, the stems, BeatStars (filling in, then publishing once the user
-// says so) and tidying up. YouTube is still simulated in the page.
-export type RealStep = 'wav' | 'mp3' | 'rar' | 'bs' | 'publish' | 'tidy'
+// says so), the YouTube video and tidying up. The YouTube upload is still simulated in the page.
+export type RealStep = 'wav' | 'mp3' | 'rar' | 'bs' | 'publish' | 'ytv' | 'tidy'
 
 export type RunStart = { ok: true; id: string } | { ok: false; error: string }
 export type Done = { ok: true } | { ok: false; error: string }
