@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Moon, MoonStar, Sparkles, Sun } from 'lucide-react'
+import logo from '../../../../resources/icon-small.svg' // Keys, the same drawing as the taskbar's icon
 import type { Theme } from '../../../shared/api'
 import type { Phase } from '../lib/pipeline'
 import styles from './TitleBar.module.css'
@@ -49,11 +50,13 @@ export default function TitleBar(props: TitleBarProps) {
     <header className={styles.bar}>
       <div className={styles.logoCell}>
         <button className={styles.logo} onClick={onLogo} aria-label="Type Beat Beast">
-          <span className={styles.logoMark} style={{ animation: bouncing && !reduceMotion ? `tbcBounce ${b}s cubic-bezier(.3,0,.3,1) 8` : 'none' }}>
-            {[6, 13, 9, 4].map((height, i) => (
-              <span key={i} style={{ height }} />
-            ))}
-          </span>
+          <img
+            className={styles.logoMark}
+            src={logo}
+            alt=""
+            draggable={false}
+            style={{ animation: bouncing && !reduceMotion ? `tbcBounce ${b}s cubic-bezier(.3,0,.3,1) 8` : 'none' }}
+          />
         </button>
       </div>
       <span className={styles.title}>Type Beat Beast</span>

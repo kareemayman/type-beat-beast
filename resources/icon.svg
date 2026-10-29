@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1 -8 160 160">
+  <!-- Keys, the MIDI-controller mascot (src/renderer/src/components/Mascot.tsx), as the app icon from 64 px up: no
+       legs, and a taller body than the mascot's. icon-small.svg draws the smaller sizes and the title bar's logo.
+       After changing either, `npm run icon` makes icon.ico. -->
+  <defs>
+    <path id="body" d="M24 34H132A20 20 0 0 1 152 54V128A14 14 0 0 1 138 142H26A18 18 0 0 1 8 124V50A16 16 0 0 1 24 34Z" />
+    <clipPath id="inside"><use href="#body" /></clipPath>
+  </defs>
+  <g stroke="#000" stroke-linejoin="round">
+    <!-- the hard shadow, then the body -->
+    <use href="#body" fill="#000" stroke-width="7" transform="translate(6 6)" />
+    <use href="#body" fill="#FF6500" stroke="none" />
+    <!-- the keys: eight white ones, five black ones -->
+    <g clip-path="url(#inside)">
+      <rect x="0" y="88" width="160" height="60" fill="#fff" stroke="none" />
+      <path d="M8 88H152M26 88V142M44 88V142M62 88V142M80 88V142M98 88V142M116 88V142M134 88V142" fill="none" stroke-width="5" />
+      <g fill="#000" stroke="none">
+        <rect x="19.5" y="86" width="13" height="32" rx="3" />
+        <rect x="37.5" y="86" width="13" height="32" rx="3" />
+        <rect x="73.5" y="86" width="13" height="32" rx="3" />
+        <rect x="91.5" y="86" width="13" height="32" rx="3" />
+        <rect x="109.5" y="86" width="13" height="32" rx="3" />
+      </g>
+    </g>
+    <use href="#body" fill="none" stroke-width="7" />
+    <!-- knobs, eyes and a smile -->
+    <circle cx="27" cy="55" r="8" fill="#FACC15" stroke-width="5" />
+    <circle cx="133" cy="55" r="8" fill="#FACC15" stroke-width="5" />
+    <circle cx="62" cy="58" r="15" fill="#fff" stroke-width="5" />
+    <circle cx="98" cy="58" r="15" fill="#fff" stroke-width="5" />
+    <circle cx="64" cy="60" r="6" fill="#000" stroke="none" />
+    <circle cx="100" cy="60" r="6" fill="#000" stroke="none" />
+    <path d="M71 76A9 8 0 0 0 89 76" fill="none" stroke-width="5" stroke-linecap="round" />
+    <!-- the backwards cap: brim, crown, button -->
+    <rect x="28" y="24" width="36" height="13" rx="6.5" fill="#38BDF8" stroke-width="5" />
+    <path d="M52 39V32A30 30 0 0 1 112 32V39Z" fill="#38BDF8" stroke-width="5" />
+    <circle cx="82" cy="2" r="6" fill="#FF6500" stroke-width="4" />
+  </g>
+</svg>

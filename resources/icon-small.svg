@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Keys up to 48 px, and the title bar's logo. Windows' taskbar shows the 32 px one shrunk to 24 px, so this
+       drawing fills the square like its neighbours there: a nearly square body, big eyes, five keys, the cap low on its
+       head. icon.svg is the detailed drawing for 64 px and up. After changing either, `npm run icon` makes icon.ico. -->
+  <defs>
+    <path id="body" d="M5 7.5H27A4 4 0 0 1 31 11.5V27A4 4 0 0 1 27 31H5A4 4 0 0 1 1 27V11.5A4 4 0 0 1 5 7.5Z" />
+    <clipPath id="inside"><use href="#body" /></clipPath>
+  </defs>
+  <g stroke="#000" stroke-linejoin="round">
+    <use href="#body" fill="#FF6500" stroke="none" />
+    <!-- the keys: five white ones, three black ones -->
+    <g clip-path="url(#inside)">
+      <rect x="0" y="20.5" width="32" height="11" fill="#fff" stroke="none" />
+      <path d="M1 20.5H31M7 20.5V31M13 20.5V31M19 20.5V31M25 20.5V31" fill="none" stroke-width="1.5" />
+      <g fill="#000" stroke="none">
+        <rect x="5.5" y="19.5" width="3" height="6.5" />
+        <rect x="11.5" y="19.5" width="3" height="6.5" />
+        <rect x="23.5" y="19.5" width="3" height="6.5" />
+      </g>
+    </g>
+    <use href="#body" fill="none" stroke-width="2" />
+    <!-- big eyes -->
+    <circle cx="10.5" cy="14.5" r="4.25" fill="#fff" stroke-width="1.5" />
+    <circle cx="21.5" cy="14.5" r="4.25" fill="#fff" stroke-width="1.5" />
+    <circle cx="11.25" cy="15.25" r="2" fill="#000" stroke="none" />
+    <circle cx="22.25" cy="15.25" r="2" fill="#000" stroke="none" />
+    <!-- the backwards cap: brim, crown, button -->
+    <rect x="5" y="5" width="7" height="3" rx="1.5" fill="#38BDF8" stroke-width="1.25" />
+    <path d="M10.5 8.5V7.5A5.5 5.5 0 0 1 21.5 7.5V8.5Z" fill="#38BDF8" stroke-width="1.25" />
+    <circle cx="16" cy="2" r="1.4" fill="#FF6500" stroke-width="1" />
+  </g>
+</svg>

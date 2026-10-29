@@ -32,23 +32,13 @@
   -webkit-app-region: no-drag;
 }
 
+/* 1 px below the middle: the cap makes the drawing top-heavy. */
 .logoMark {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
+  position: relative;
+  top: 1px;
+  display: block;
   width: 26px;
   height: 26px;
-  padding: 4px 3px;
-  border: 2px solid #000;
-  border-radius: 8px 10px 7px 9px;
-  background: var(--orange);
-}
-
-.logoMark span {
-  width: 3px;
-  border-radius: 2px;
-  background: var(--navy);
 }
 
 .title {

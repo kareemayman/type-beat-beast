@@ -1,6 +1,9 @@
 import { app, BrowserWindow, shell, type BrowserWindowConstructorOptions } from 'electron'
 import { join } from 'node:path'
 import type { Theme } from '../shared/api'
+// Keys, in the taskbar and Alt+Tab. `?asset` has electron-vite copy the file next to the built code and hand over its
+// path (see scripts/make-icon.mjs for how the file is made).
+import icon from '../../resources/icon.ico?asset'
 
 // Windows draws real minimize/maximize/close buttons over each window's own title bar; these are their colors.
 // The overlay is 37 px tall, 3 px short of the 40 px title bar, so the bar's bottom border shows under the buttons.
@@ -15,6 +18,7 @@ export function createWindow(page: string, options: BrowserWindowConstructorOpti
   const window = new BrowserWindow({
     show: false, // shown once the page has painted, so the window never flashes white
     backgroundColor: '#0B192C',
+    icon,
     titleBarStyle: 'hidden', // no standard title bar: the page draws its own
     titleBarOverlay: CAPTION_BUTTONS.dark,
     ...options,
