@@ -1,0 +1,40 @@
+# electron-builder turns the built app (out\) into a Windows installer: `npm run dist`, which writes dist\.
+# The installed app is Electron's own exe, renamed "Type Beat Beast.exe", with this app's code in resources\app.asar.
+
+# Windows groups windows in the taskbar by this id, and the installer's shortcuts carry it; src/main/index.ts sets the
+# same one, so a pinned shortcut and the running app share one button.
+appId: com.kriko.typebeatbeast
+productName: Type Beat Beast
+
+directories:
+  output: dist
+  buildResources: resources
+
+# What goes in, besides package.json and the production dependencies (ffmpeg-static, playwright-core), which
+# electron-builder always adds. A list of what to take, so nothing else ships: not recordings\, scripts\ or src\.
+files:
+  - out/**
+  - resources/**
+
+# Everything is packed into app.asar, one read-only archive that Electron reads like a folder. Windows can't start an
+# exe from inside it, so FFmpeg stays a real file next to it, in app.asar.unpacked (see video.ts). The icon too, as
+# electron-vite's `?asset` expects.
+asarUnpack:
+  - node_modules/ffmpeg-static/**
+  - resources/**
+
+# The Electron that npm install already downloaded, instead of downloading it again from GitHub.
+electronDist: node_modules/electron/dist
+# No native modules, so nothing to recompile for Electron.
+npmRebuild: false
+
+win:
+  target: nsis
+  icon: resources/icon.ico
+
+# The installer: one click, no admin rights. It installs into %LOCALAPPDATA%\Programs\type-beat-beast and adds Start
+# menu and desktop shortcuts. Uninstalling keeps %APPDATA%\Type Beat Beast (settings, History, the logins).
+nsis:
+  artifactName: ${name}-${version}-setup.${ext}
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}

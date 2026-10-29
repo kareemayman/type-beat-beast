@@ -143,7 +143,9 @@ function describe(ffmpeg: string, file: string): Promise<string> {
 let ready: Promise<string> | null = null
 function workingFfmpeg(): Promise<string> {
   ready ??= new Promise<string>((resolve, reject) => {
-    const exe = ffmpegPath
+    // In the installed app the path points into app.asar, where Windows can't start an exe; the installer keeps FFmpeg
+    // unpacked next to it (see electron-builder.yml).
+    const exe = ffmpegPath?.replace('app.asar', 'app.asar.unpacked')
     if (!exe) return reject(new Error("FFmpeg isn't available for this PC's system."))
     execFile(exe, ['-version'], { windowsHide: true }, (error, stdout) => {
       if (!error && stdout.startsWith('ffmpeg version')) resolve(exe)

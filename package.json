@@ -1,9 +1,10 @@
 {
   "name": "type-beat-beast",
   "productName": "Type Beat Beast",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Renders FL Studio beats and gets them onto BeatStars and YouTube.",
+  "author": "Kareem Ayman",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -12,7 +13,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json --composite false && tsc --noEmit -p tsconfig.web.json --composite false",
     "test": "vitest run",
     "record:beatstars": "node scripts/record-beatstars.mjs",
-    "icon": "node scripts/make-icon.mjs"
+    "icon": "node scripts/make-icon.mjs",
+    "dist": "electron-vite build && electron-builder --win --publish never"
   },
   "devDependencies": {
     "@fontsource/caveat": "5.3.0",
@@ -23,6 +25,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",
     "electron": "44.4.5",
+    "electron-builder": "26.17.0",
     "electron-vite": "5.0.0",
     "lucide-react": "1.49.0",
     "react": "19.3.0",

@@ -113,6 +113,10 @@ ipcMain.on('window:theme', (event, theme: unknown) => {
   BrowserWindow.fromWebContents(event.sender)?.setTitleBarOverlay(CAPTION_BUTTONS[theme])
 })
 
+// The installed app's taskbar id, the installer's appId (electron-builder.yml), so its shortcuts and its windows group
+// together. In development the windows belong to Electron's own exe instead.
+if (app.isPackaged) app.setAppUserModelId('com.kriko.typebeatbeast')
+
 app.whenReady().then(() => {
   // If the app closed in the middle of a render, FL still has the render's Export choices: put the user's back. The
   // runs it never got to stop lose their temporary files, and History marks them stopped.
