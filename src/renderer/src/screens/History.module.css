@@ -26,18 +26,22 @@
   padding-right: 6px;
 }
 
-/* One run: art, name, the 7 step dots, what became of it, how long it took, its folder */
+/* One run: its row, and its log when that's open */
+.run {
+  border: 2.5px solid var(--ink);
+  border-radius: var(--r-small);
+  background: var(--card);
+  box-shadow: 4px 4px 0 var(--ink);
+  transform: rotate(var(--tilt, 0deg));
+}
+
+/* Art, name, the 7 step dots, what became of it, how long it took, its folder */
 .row {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) 150px 220px 52px 150px;
   align-items: center;
   gap: 18px;
   padding: 10px 14px 10px 10px;
-  border: 2.5px solid var(--ink);
-  border-radius: var(--r-small);
-  background: var(--card);
-  box-shadow: 4px 4px 0 var(--ink);
-  transform: rotate(var(--tilt, 0deg));
 }
 
 .art {
@@ -47,8 +51,40 @@
   border-radius: 10px;
 }
 
+/* The name opens the run's log */
 .titles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.titles:hover {
+  background: var(--card2);
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chevron {
+  flex: none;
+  color: var(--text2);
+}
+
+.titles[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
 }
 
 .beat,
@@ -135,8 +171,102 @@
   transform: translate(2px, 2px);
 }
 
-/* Demo note, written in the margin */
-.demo {
+/* The run's log: links first, then what each step did */
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 14px 0 10px;
+  padding: 12px 0 14px;
+  border-top: 2px dashed var(--track);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px 12px 9px 11px;
+  background: var(--card2);
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.link:active {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 52px;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.stepName {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 20px;
+  font-weight: 800;
+}
+
+.stepDot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #000;
+  border-radius: 999px;
+}
+
+.stepLines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 1px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.fail {
+  color: var(--t-fail);
+}
+
+.quiet {
+  color: var(--text2);
+}
+
+.stepTime {
+  padding-top: 1px;
+  color: var(--text2);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Notes written in the margin: no runs yet, or why they couldn't be read */
+.note {
   margin: 0;
   color: var(--text2);
   font: 700 20px var(--font-hand);

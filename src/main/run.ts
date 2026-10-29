@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import type { Done, RealStep, RunRequest, RunStart, StepResult } from '../shared/api'
 import { beatStarsKey, beatStarsTitle, collabAccountFor } from '../shared/beatstars'
+import { newRecord, type RunRecord } from '../shared/history'
 import { parseKey } from '../shared/parseBeatName'
 import type { MixerTrack } from '../shared/project'
 import { parseTime, scheduleFrom, uploadSlot } from '../shared/schedule'
@@ -16,6 +17,8 @@ import { beatFiles, createBeatFolder, moveInto, type BeatFiles, type Moved } fro
 import { completeTrack, fillInTrack, firstLine, openDraft, publishTrack, type Draft, type TrackUpload } from './beatstarsUpload'
 import { openUploadBrowser, type UploadBrowser } from './browser'
 import { findFlStudio } from './flStudio'
+import { saveRun } from './history'
+import { isRunning } from './processes'
 import { readProject, samplesNextTo } from './project'
 import { renderTagged, renderUntagged, type RenderJob } from './render'
 import { loadSettings } from './settings'
@@ -40,6 +43,8 @@ interface Run {
   video: string | null // the YouTube video, in the work folder, until the run's temporary files go
   uploaded: { id: string; publishAt: string; playlists: string[] } | null // on YouTube, and the playlists it's in so far
   flp: string | null // where the .flp is once the run is tidied: in the beat folder, unless it had to stay
+  cover: string | null // the same for the cover
+  record: RunRecord // what the History screen shows, saved after every step
   busy: Promise<unknown> | null // the step in progress
 }
 
@@ -81,10 +86,12 @@ export async function startRun(request: RunRequest, backupFile: string, page: nu
   const id = randomUUID()
   const work = await mkdtemp(join(tmpdir(), WORK_PREFIX))
   await writeFile(join(work, OWNER_FILE), String(process.pid))
+  const record = newRecord(id, process.pid, request, Date.now())
   runs.set(id, {
     id,
     page,
     request,
+    record,
     files: beatFiles(request.project, request.beatName, settings.outputFolder),
     tracks: project.project.tracks,
     abort,
@@ -95,6 +102,7 @@ export async function startRun(request: RunRequest, backupFile: string, page: nu
     video: null,
     uploaded: null,
     flp: null,
+    cover: null,
     busy: null,
     job: {
       flPath: fl.path,
@@ -108,15 +116,26 @@ export async function startRun(request: RunRequest, backupFile: string, page: nu
       signal: abort.signal,
     },
   })
+  await save(record)
   return { ok: true, id }
 }
 
 export async function runStep(id: string, step: RealStep): Promise<StepResult> {
   const run = runs.get(id)
   if (!run) return { ok: false, error: 'This run has ended. Press Run to start again.' }
+  // The step in History's record: running now, then how it went. BeatStars' publish is the second half of its step.
+  const entry = run.record.steps[step === 'publish' ? 'bs' : step]
+  const before = entry.status
+  entry.status = 'running'
+  await save(run.record)
+  const started = Date.now()
   try {
     run.busy = STEPS[step](run)
     const log = (await run.busy) as string[]
+    entry.status = step === 'bs' ? 'needs' : 'done'
+    entry.log = step === 'publish' ? [...entry.log, ...log] : log
+    delete entry.error
+    if (step === 'tidy') Object.assign(run.record, { result: 'done', ended: Date.now() })
     // BeatStars' answer also says which accounts it picked as collaborators, for the review; YouTube's, when the video
     // goes live; tidying's, where the .flp is now.
     const collabs = step === 'bs' ? run.bs?.draft.collabs : undefined
@@ -124,9 +143,16 @@ export async function runStep(id: string, step: RealStep): Promise<StepResult> {
     const flp = step === 'tidy' ? run.flp : null
     return { ok: true, log, ...(collabs && { collabs }), ...(publishAt && { publishAt }), ...(flp && { flp }) }
   } catch (error) {
-    return { ok: false, error: run.abort.signal.aborted ? 'Stopped.' : error instanceof Error ? error.message : String(error) }
+    const stopped = run.abort.signal.aborted
+    const message = stopped ? 'Stopped.' : error instanceof Error ? error.message : String(error)
+    // A try that was stopped leaves the step as it was; one that failed says why.
+    if (stopped) entry.status = before
+    else Object.assign(entry, { status: 'failed', error: message })
+    return { ok: false, error: message }
   } finally {
     run.busy = null
+    entry.seconds += (Date.now() - started) / 1000
+    await save(fillRecord(run))
   }
 }
 
@@ -137,11 +163,28 @@ export async function stopRun(id: string): Promise<void> {
   const run = runs.get(id)
   if (!run) return
   runs.delete(id)
+  // Marked first, so the save at the end of the step being stopped already says so.
+  Object.assign(run.record, { result: 'stopped', ended: Date.now() })
   run.abort.abort()
   await run.bs?.browser?.close().catch(() => {})
   await run.busy?.catch(() => {})
   await rm(run.job.work, { recursive: true, force: true })
+  await save(fillRecord(run))
 }
+
+// What History shows about the run, brought up to date from the run itself.
+function fillRecord(run: Run): RunRecord {
+  const { record } = run
+  if (record.steps.wav.status === 'done') record.folder = run.files.folder
+  record.beatStarsLink = run.link
+  record.video = run.uploaded && { id: run.uploaded.id, publishAt: run.uploaded.publishAt }
+  record.project = run.flp ?? run.request.project
+  record.cover = run.cover ?? run.request.cover
+  return record
+}
+
+// A record that couldn't be saved doesn't stop the run; only History misses it.
+const save = (record: RunRecord) => saveRun(record).catch((error) => console.error("Couldn't save the run for History:", error))
 
 // Stops the runs a page started. A page that reloads has lost track of them, so they can't go on.
 export function stopRunsOf(page: number): void {
@@ -168,16 +211,6 @@ export async function clearLeftoverRuns(temp = tmpdir(), running = isRunning): P
     cleared.push(name)
   }
   return cleared
-}
-
-// Whether a process is running. Signal 0 only checks; EPERM means it's running as another user.
-function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
 }
 
 // "Open in browser" on the review: brings the run's BeatStars window up, or opens the draft again in a new window
@@ -350,6 +383,7 @@ const STEPS: Record<RealStep, (run: Run) => Promise<string[]>> = {
     const flp = lost.length ? null : await moveInto(project, run.files.folder)
     const art = await moveInto(cover, run.files.folder)
     run.flp = flp && 'path' in flp ? flp.path : project
+    run.cover = 'path' in art ? art.path : cover
     await rm(run.job.work, { recursive: true, force: true })
     runs.delete(run.id)
     return [

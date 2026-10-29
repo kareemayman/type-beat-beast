@@ -6,6 +6,7 @@ import { savedPart } from '../shared/settings'
 import { beatStarsSession, logInToBeatStars, logOutOfBeatStars } from './browser'
 import { findFlStudio, pickFlStudio } from './flStudio'
 import { closeNotes, openNotes } from './notes'
+import { closeInterruptedRuns, loadHistory } from './history'
 import { readProject } from './project'
 import { restoreExportChoices } from './render'
 import { cleanRunRequest, clearLeftoverRuns, isRealStep, runStep, showBeatStars, startRun, stopAllRuns, stopRun, stopRunsOf } from './run'
@@ -77,6 +78,8 @@ ipcMain.on('run:stop', (_event, id: unknown) => {
   if (typeof id === 'string') void stopRun(id)
 })
 ipcMain.handle('run:show', (_event, id: unknown) => (typeof id === 'string' ? showBeatStars(id) : { ok: false, error: 'Unknown run.' }))
+// History: every run so far, newest first, as the main process recorded it.
+ipcMain.handle('history:list', () => loadHistory())
 
 // BeatStars: the session in the app's own Chrome profile. Logging in happens in a normal Chrome window.
 ipcMain.handle('beatstars:session', () => beatStarsSession())
@@ -111,10 +114,11 @@ ipcMain.on('window:theme', (event, theme: unknown) => {
 })
 
 app.whenReady().then(() => {
-  // If the app closed in the middle of a render, FL still has the render's Export choices: put the user's back. And the
-  // temporary files of runs it never got to stop go.
+  // If the app closed in the middle of a render, FL still has the render's Export choices: put the user's back. The
+  // runs it never got to stop lose their temporary files, and History marks them stopped.
   restoreExportChoices(exportBackupFile()).catch((error) => console.error("Couldn't restore FL's Export choices:", error))
   clearLeftoverRuns().catch((error) => console.error("Couldn't clear leftover run folders:", error))
+  closeInterruptedRuns().catch((error) => console.error("Couldn't update History:", error))
   createMainWindow()
 
   // macOS habit: clicking the dock icon with no windows open creates one.

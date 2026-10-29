@@ -1,12 +1,12 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { AudioWaveform, CalendarClock, Clapperboard, Music2, Package, Sparkles, Store, type LucideIcon } from 'lucide-react'
 import type { Collab, Done, RealStep, RunRequest, StepResult } from '../../../shared/api'
+import type { StepId, StepStatus } from '../../../shared/history'
 import { forgetSchedule } from './youtubeSchedule'
 
 // The main process does every step (src/main/run.ts); the page shows them as they go.
 
-export type StepId = 'wav' | 'mp3' | 'rar' | 'bs' | 'ytv' | 'yts' | 'tidy'
-export type StepStatus = 'queued' | 'running' | 'needs' | 'done' | 'failed' | 'skipped'
+export type { StepId, StepStatus }
 export type Phase = 'idle' | 'running' | 'needs' | 'failed' | 'done'
 
 export interface StepState {

@@ -1,3 +1,4 @@
+import type { RunRecord } from './history'
 import type { ReadProjectResult } from './project'
 import type { ChannelVideo } from './schedule'
 import type { Settings, VideoDetails } from './settings'
@@ -101,6 +102,8 @@ export interface Api {
   // Brings up the run's BeatStars window (it works out of sight when Settings → Show Chrome is off), or opens the
   // draft again in a new one if the window was closed.
   showBeatStars(id: string): Promise<Done>
+  // Every run the app has recorded, newest first: what each step did, and where the beat ended up.
+  history(): Promise<RunRecord[]>
   // Checks the BeatStars session in the app's own Chrome profile (takes a few seconds).
   beatStarsSession(): Promise<BeatStarsSession>
   // Opens a Chrome window on BeatStars' login page; answers once the user has closed it.
