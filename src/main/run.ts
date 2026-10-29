@@ -2,7 +2,7 @@
 // The page asks for one step at a time, so it can show each as it goes, retry a failed one, or stop the run.
 import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdtemp, rename, rm, unlink, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, readdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import type { Done, RealStep, RunRequest, RunStart, StepResult } from '../shared/api'
@@ -27,6 +27,7 @@ import { addToPlaylist, uploadVideo } from './youtubeUpload'
 
 interface Run {
   id: string
+  page: number // the page that started it (its webContents id)
   request: RunRequest
   files: BeatFiles // the plan until the WAV step makes the folder, then the real paths
   tracks: MixerTrack[]
@@ -44,6 +45,11 @@ interface Run {
 
 const runs = new Map<string, Run>()
 const REAL_STEPS: RealStep[] = ['wav', 'mp3', 'rar', 'bs', 'publish', 'ytv', 'yts', 'tidy']
+// Each run keeps its temporary files in a folder of its own in Windows' temp folder. The owner file in it holds the
+// process id of the copy of the app that's using it.
+const WORK_PREFIX = 'tbb-run-'
+const OWNER_FILE = 'owner.pid'
+const DAY = 24 * 60 * 60_000
 
 // The page's request, checked like any input from the page: only a well-formed one gets through. The cover gets
 // uploaded to BeatStars, so only an image file passes.
@@ -65,7 +71,7 @@ export function cleanRunRequest(value: unknown): RunRequest | null {
 
 export const isRealStep = (value: unknown): value is RealStep => REAL_STEPS.includes(value as RealStep)
 
-export async function startRun(request: RunRequest, backupFile: string): Promise<RunStart> {
+export async function startRun(request: RunRequest, backupFile: string, page: number): Promise<RunStart> {
   const fl = await findFlStudio()
   if (!fl.ok) return { ok: false, error: `${fl.error} (Settings → Paths)` }
   const project = await readProject(request.project)
@@ -73,8 +79,11 @@ export async function startRun(request: RunRequest, backupFile: string): Promise
   const settings = (await loadSettings()) ?? DEFAULT_SETTINGS
   const abort = new AbortController()
   const id = randomUUID()
+  const work = await mkdtemp(join(tmpdir(), WORK_PREFIX))
+  await writeFile(join(work, OWNER_FILE), String(process.pid))
   runs.set(id, {
     id,
+    page,
     request,
     files: beatFiles(request.project, request.beatName, settings.outputFolder),
     tracks: project.project.tracks,
@@ -94,7 +103,7 @@ export async function startRun(request: RunRequest, backupFile: string): Promise
       tagIndex: request.tagIndex,
       stems: request.stems,
       quality: { wavBits: settings.wavBits, mp3Rate: settings.mp3Rate },
-      work: await mkdtemp(join(tmpdir(), 'tbb-run-')),
+      work,
       backupFile,
       signal: abort.signal,
     },
@@ -132,6 +141,43 @@ export async function stopRun(id: string): Promise<void> {
   await run.bs?.browser?.close().catch(() => {})
   await run.busy?.catch(() => {})
   await rm(run.job.work, { recursive: true, force: true })
+}
+
+// Stops the runs a page started. A page that reloads has lost track of them, so they can't go on.
+export function stopRunsOf(page: number): void {
+  for (const run of runs.values()) if (run.page === page) void stopRun(run.id)
+}
+
+// Stops every run, when the app quits.
+export async function stopAllRuns(): Promise<void> {
+  await Promise.all([...runs.keys()].map(stopRun))
+}
+
+// Deletes the run folders no running copy of the app is using: what's left when the app crashed or was killed
+// mid-run (stopping `npm run dev` with Ctrl+C does that). A folder whose owner is still running stays, since the dev
+// app and the built one can run side by side. A folder from before owner files goes once it's a day old.
+export async function clearLeftoverRuns(temp = tmpdir(), running = isRunning): Promise<string[]> {
+  const cleared: string[] = []
+  for (const name of await readdir(temp).catch(() => [])) {
+    if (!name.startsWith(WORK_PREFIX)) continue
+    const folder = join(temp, name)
+    const owner = Number(await readFile(join(folder, OWNER_FILE), 'utf8').catch(() => ''))
+    const left = owner ? !running(owner) : await stat(folder).then((info) => Date.now() - info.mtimeMs > DAY, () => false)
+    if (!left) continue
+    await rm(folder, { recursive: true, force: true })
+    cleared.push(name)
+  }
+  return cleared
+}
+
+// Whether a process is running. Signal 0 only checks; EPERM means it's running as another user.
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
 }
 
 // "Open in browser" on the review: brings the run's BeatStars window up, or opens the draft again in a new window

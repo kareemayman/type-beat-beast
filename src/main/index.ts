@@ -8,7 +8,7 @@ import { findFlStudio, pickFlStudio } from './flStudio'
 import { closeNotes, openNotes } from './notes'
 import { readProject } from './project'
 import { restoreExportChoices } from './render'
-import { cleanRunRequest, isRealStep, runStep, showBeatStars, startRun, stopRun } from './run'
+import { cleanRunRequest, clearLeftoverRuns, isRealStep, runStep, showBeatStars, startRun, stopAllRuns, stopRun, stopRunsOf } from './run'
 import { loadSettings, saveSettings } from './settings'
 import { CAPTION_BUTTONS, createWindow } from './windows'
 import { cancelYouTubeSignIn, connectYouTube, disconnectYouTube, youTubeAccount } from './youtubeAccount'
@@ -21,6 +21,10 @@ function createMainWindow(): void {
   const window = createWindow('index.html', { width: 1280, height: 800, minWidth: 1100, minHeight: 700, title: 'Type Beat Beast' })
   // Notes belongs to the main window, so it closes with it (and then the app quits).
   window.on('closed', closeNotes)
+  // A reload (in development, when Vite reloads the whole page) starts the React app over, without the runs it had
+  // going, so those stop: FL closes and their temporary files go.
+  const page = window.webContents.id
+  window.webContents.on('did-navigate', () => stopRunsOf(page))
 }
 
 // IPC routes: the main-process side of `window.api` (see src/preload/index.ts). Like Express routes, they
@@ -62,9 +66,9 @@ ipcMain.handle('output:pick', async (event) => {
 
 // A beat's run: the page starts it, then asks for one real step at a time (renders, stems, BeatStars, tidy), or
 // stops it. "Open in browser" on the BeatStars review brings up that step's Chrome window.
-ipcMain.handle('run:start', (_event, request: unknown) => {
+ipcMain.handle('run:start', (event, request: unknown) => {
   const clean = cleanRunRequest(request)
-  return clean ? startRun(clean, exportBackupFile()) : { ok: false, error: "That isn't a beat the app can run." }
+  return clean ? startRun(clean, exportBackupFile(), event.sender.id) : { ok: false, error: "That isn't a beat the app can run." }
 })
 ipcMain.handle('run:step', (_event, id: unknown, step: unknown) =>
   typeof id === 'string' && isRealStep(step) ? runStep(id, step) : { ok: false, error: 'Unknown step.' },
@@ -107,8 +111,10 @@ ipcMain.on('window:theme', (event, theme: unknown) => {
 })
 
 app.whenReady().then(() => {
-  // If the app closed in the middle of a render, FL still has the render's Export choices: put the user's back.
+  // If the app closed in the middle of a render, FL still has the render's Export choices: put the user's back. And the
+  // temporary files of runs it never got to stop go.
   restoreExportChoices(exportBackupFile()).catch((error) => console.error("Couldn't restore FL's Export choices:", error))
+  clearLeftoverRuns().catch((error) => console.error("Couldn't clear leftover run folders:", error))
   createMainWindow()
 
   // macOS habit: clicking the dock icon with no windows open creates one.
@@ -120,4 +126,16 @@ app.whenReady().then(() => {
 // On Windows, closing the last window quits the app.
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
+})
+
+// Quitting mid-run stops the run first, as Stop does: FL and the BeatStars window close (the draft stays), and its
+// temporary files go. The quit waits for that, 10 seconds at most, then goes ahead.
+let runsStopped = false
+app.on('before-quit', (event) => {
+  if (runsStopped) return
+  event.preventDefault()
+  void Promise.race([stopAllRuns(), new Promise((resolve) => setTimeout(resolve, 10_000))]).finally(() => {
+    runsStopped = true
+    app.quit()
+  })
 })

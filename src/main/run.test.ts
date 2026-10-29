@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { cleanRunRequest, isRealStep } from './run'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { cleanRunRequest, clearLeftoverRuns, isRealStep } from './run'
 
 describe('cleanRunRequest', () => {
   const good = {
@@ -67,5 +70,31 @@ describe('isRealStep', () => {
   it('knows which steps the main process does', () => {
     expect(['wav', 'mp3', 'rar', 'bs', 'publish', 'ytv', 'yts', 'tidy'].every(isRealStep)).toBe(true)
     expect(['nope', 'run'].some(isRealStep)).toBe(false)
+  })
+})
+
+describe('clearLeftoverRuns', () => {
+  // A stand-in for Windows' temp folder, so the real one is never touched.
+  const temp = mkdtempSync(join(tmpdir(), 'tbb-'))
+  afterAll(() => rmSync(temp, { recursive: true, force: true }))
+  function runFolder(name: string, owner?: number): string {
+    const folder = join(temp, name)
+    mkdirSync(join(folder, 'untagged'), { recursive: true })
+    writeFileSync(join(folder, 'untagged', 'flowers - 140 Em_Master.wav'), 'audio')
+    if (owner) writeFileSync(join(folder, 'owner.pid'), String(owner))
+    return folder
+  }
+
+  it('deletes the folders of runs whose app is gone, and keeps ones a running app may be using', async () => {
+    runFolder('tbb-run-crashed', 1111)
+    runFolder('tbb-run-running', 2222) // another copy of the app, still open
+    const old = runFolder('tbb-run-old') // from before owner files, three days old
+    const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60_000)
+    utimesSync(old, threeDaysAgo, threeDaysAgo)
+    runFolder('tbb-run-new') // from before owner files, made just now
+    runFolder('tbb-video', 1111) // not a run folder
+
+    expect((await clearLeftoverRuns(temp, (pid) => pid === 2222)).sort()).toEqual(['tbb-run-crashed', 'tbb-run-old'])
+    expect(readdirSync(temp).sort()).toEqual(['tbb-run-new', 'tbb-run-running', 'tbb-video'])
   })
 })
