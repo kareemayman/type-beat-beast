@@ -64,7 +64,7 @@ export default function TitleBar(props: TitleBarProps) {
       {producerMode ? (
         <span className={styles.producer}>
           <Sparkles size={16} strokeWidth={2.25} />
-          {producerName} on the track
+          {producerName || 'Producer'} on the track
         </span>
       ) : (
         beatName && (

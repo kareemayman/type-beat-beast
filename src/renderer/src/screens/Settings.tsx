@@ -21,7 +21,7 @@ const LINK_STAND_IN = 'https://bsta.rs/fLWlVt'
 
 // A text setting typed into freely, saved when the box is left (or on Enter, for one line). Saving each key
 // wouldn't work: the settings trim "Rich " to "Rich" before the next word is typed.
-function DraftText({ value, label, multiline, className, onSave }: { value: string; label: string; multiline?: boolean; className: string; onSave(value: string): void }) {
+function DraftText({ value, label, placeholder, multiline, className, onSave }: { value: string; label: string; placeholder?: string; multiline?: boolean; className: string; onSave(value: string): void }) {
   const [draft, setDraft] = useState(value)
   useEffect(() => setDraft(value), [value]) // a reset, or a change from another window, shows here
   const save = () => {
@@ -30,7 +30,7 @@ function DraftText({ value, label, multiline, className, onSave }: { value: stri
   return multiline ? (
     <textarea className={className} value={draft} aria-label={label} rows={9} onChange={(e) => setDraft(e.target.value)} onBlur={save} />
   ) : (
-    <input className={className} value={draft} aria-label={label} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+    <input className={className} value={draft} aria-label={label} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
   )
 }
 
@@ -463,6 +463,18 @@ export default function Settings({ beat }: { beat: Beat }) {
                 Artist <span className={styles.pathHint}>· the X in “X Type Beat”, in both titles</span>
               </div>
               <DraftText className={styles.textBox} label="Artist" value={settings.artist} onSave={(artist) => update({ artist })} />
+            </div>
+            <div className={styles.path}>
+              <div className={styles.rowTitle}>
+                Producer name <span className={styles.pathHint}>· you, in the description's {'{credits}'}</span>
+              </div>
+              <DraftText
+                className={styles.textBox}
+                label="Producer name"
+                placeholder="Your producer name"
+                value={settings.producerName}
+                onSave={(producerName) => update({ producerName })}
+              />
             </div>
             <div className={styles.path}>
               <div className={styles.rowTitle}>

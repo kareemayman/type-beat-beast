@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { beatStarsTitle } from '../../shared/beatstars'
 import { parseKey } from '../../shared/parseBeatName'
-import { videoTextProblem, videoTitle } from '../../shared/youtube'
+import { creditsProblem, videoTextProblem, videoTitle } from '../../shared/youtube'
 import Celebration, { type Burst } from './components/Celebration'
 import { pickMascot, type MascotKind } from './components/Mascot'
 import Rail, { type Screen } from './components/Rail'
@@ -32,11 +32,11 @@ function beatStarsProblem(beat: Beat): string | null {
 }
 
 // What the YouTube upload will need, checked before Run too: it's the last step, after BeatStars has published. A
-// title YouTube takes, the upload details copied in Settings, and a connected channel (Google ends the sign-in after
-// 7 days for now). Null when all's there.
+// title YouTube takes, the producer name when the description credits them, the upload details copied in Settings, and
+// a connected channel (Google ends the sign-in after 7 days for now). Null when all's there.
 async function youTubeProblem(beat: Beat, settings: AppSettings): Promise<string | null> {
   const title = beat.videoTitle || videoTitle(settings.videoTitle, videoValues(beat, settings.producerName))
-  const problem = videoTextProblem(title, '')
+  const problem = videoTextProblem(title, '') ?? creditsProblem(settings.videoDescription, settings.producerName)
   if (problem) return problem
   if (!settings.videoDetails) return 'Copy the upload details first: Settings → YouTube → Copy from latest video.'
   const account = await window.api.youTubeAccount()

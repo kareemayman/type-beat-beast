@@ -12,7 +12,7 @@ import { parseKey } from '../shared/parseBeatName'
 import type { MixerTrack } from '../shared/project'
 import { parseTime, scheduleFrom, uploadSlot } from '../shared/schedule'
 import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
-import { beatValues, videoDescription, videoTextProblem, videoTitle } from '../shared/youtube'
+import { beatValues, creditsProblem, videoDescription, videoTextProblem, videoTitle } from '../shared/youtube'
 import { beatFiles, createBeatFolder, moveInto, type BeatFiles, type Moved } from './beatFolder'
 import { completeTrack, fillInTrack, firstLine, openDraft, publishTrack, type Draft, type TrackUpload } from './beatstarsUpload'
 import { openUploadBrowser, type UploadBrowser } from './browser'
@@ -353,7 +353,7 @@ const STEPS: Record<RealStep, (run: Run) => Promise<string[]>> = {
       const values = beatValues({ name: beatName, artist, bpm, key, collabs }, settings.producerName, run.link ?? '')
       const title = run.request.videoTitle || videoTitle(settings.videoTitle, values)
       const description = videoDescription(settings.videoDescription, values)
-      const problem = videoTextProblem(title, description)
+      const problem = videoTextProblem(title, description) ?? creditsProblem(settings.videoDescription, settings.producerName)
       if (problem) throw new Error(problem)
       const time = parseTime(settings.publishTime) ?? { hours: 18, minutes: 0 }
       const slot = uploadSlot(run.request.publishAt, scheduleFrom(await channelVideos(youTubeGet)), new Date(), time)

@@ -61,10 +61,17 @@ export function videoTextProblem(title: string, description: string): string | n
   return null
 }
 
-// The credits line's inside: "prod. kriko", or "prod. kriko x welcomeCarson" (" x " between every name), with the
-// collaborators as the file name spells them.
+// The credits line's inside: "prod. <producer>", or "prod. <producer> x <collab>" (" x " between every name), with the
+// collaborators as the file name spells them. Empty when there's no name at all.
 export function credits(producer: string, collabs: string[]): string {
-  return `prod. ${[producer, ...collabs].join(' x ')}`
+  const names = [producer, ...collabs].map((name) => name.trim()).filter(Boolean)
+  return names.length ? `prod. ${names.join(' x ')}` : ''
+}
+
+// A description with {credits} names the producer, so it needs their name from Settings → YouTube. Null when it has one,
+// or doesn't credit anyone.
+export function creditsProblem(template: string, producer: string): string | null {
+  return template.includes('{credits}') && !producer.trim() ? "Fill in your producer name for the description's credits: Settings → YouTube → Producer name." : null
 }
 
 // The key the way the user's file names write it: "C#min", "Cmaj", or just "Eb" without major or minor.

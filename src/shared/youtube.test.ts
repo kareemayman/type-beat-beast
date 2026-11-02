@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from './settings'
-import { beatValues, credits, descriptionKey, fillTemplate, videoDescription, videoTextProblem, videoTitle, type VideoValues } from './youtube'
+import { beatValues, credits, creditsProblem, descriptionKey, fillTemplate, videoDescription, videoTextProblem, videoTitle, type VideoValues } from './youtube'
 
 const roadster: VideoValues = {
   beatName: 'roadster',
@@ -49,6 +49,20 @@ describe('credits', () => {
     expect(credits('kriko', [])).toBe('prod. kriko')
     expect(credits('kriko', ['welcomeCarson'])).toBe('prod. kriko x welcomeCarson')
     expect(credits('kriko', ['welcomeCarson', 'sky'])).toBe('prod. kriko x welcomeCarson x sky')
+  })
+
+  it('leaves out a producer name that was never filled in', () => {
+    expect(credits('', [])).toBe('')
+    expect(credits('  ', ['welcomeCarson'])).toBe('prod. welcomeCarson')
+  })
+})
+
+describe('creditsProblem', () => {
+  it('asks for the producer name only when the description credits them', () => {
+    expect(creditsProblem('Credits: ({credits})', '')).toMatch(/Settings → YouTube → Producer name/)
+    expect(creditsProblem('Credits: ({credits})', '  ')).not.toBeNull()
+    expect(creditsProblem('Credits: ({credits})', 'kriko')).toBeNull()
+    expect(creditsProblem('No credits line', '')).toBeNull()
   })
 })
 

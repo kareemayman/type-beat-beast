@@ -29,7 +29,7 @@ export type VideoLook = 'blur' | 'bars'
 export interface Settings {
   themePref: 'dark' | 'light' | 'system'
   motion: 'full' | 'reduced'
-  producerName: string
+  producerName: string // the user, as the description's {credits} names them ("prod. <name>"); empty until filled in
   stems: boolean
   bsFile: 'mp3' | 'wav'
   freeDownload: boolean
@@ -81,7 +81,7 @@ major = M / maj
 export const DEFAULT_SETTINGS: Settings = {
   themePref: 'dark',
   motion: 'full',
-  producerName: 'kriko',
+  producerName: '',
   stems: true,
   bsFile: 'mp3',
   freeDownload: true,

@@ -17,6 +17,7 @@ describe('cleanSettings', () => {
       videoLook: 'bars',
       publishTime: '20:30',
       artist: 'Ken Carson',
+      producerName: 'kriko',
       videoTitle: '{artist} Type Beat - {beatName}',
       videoDescription: '',
       tagNames: ['Purchase your tracks today'],
