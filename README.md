@@ -131,7 +131,7 @@ Type Beat Beast runs that whole chain. Drop in an `.flp` and a cover image, chec
 - **A licensed copy of FL Studio.** The trial can't reopen saved projects, which rendering relies on. Only FL Studio 21.0.3 has been tested (see [Status and limitations](#status-and-limitations)).
 - **Google Chrome**, for the BeatStars step.
 - **A BeatStars account.** Uploading stems needs a plan that includes them.
-- **A Google account and your own Google Cloud OAuth client**, for YouTube (steps below).
+- **A YouTube channel with at least one video, and your own Google Cloud OAuth client**, for YouTube (steps below). The YouTube upload comes after BeatStars publishes, so it can't run on its own.
 - **WinRAR** is optional. Without it, stems are packed into a ZIP.
 
 FFmpeg comes with the app, so there's nothing extra to install.
@@ -161,14 +161,16 @@ Everything is under **Settings**.
 
 1. **FL Studio:** found automatically from the entry its installer records. If it isn't, use **Browse** to point to `FL64.exe`.
 2. **BeatStars:** press **Log in**, sign in within the Chrome window that opens, wait for your dashboard, then close the window. The app keeps its own Chrome profile, so your everyday Chrome isn't touched.
-3. **YouTube:**
-   1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project and enable **YouTube Data API v3**.
-   2. Set up the OAuth consent screen and add your Google account as a test user.
-   3. Create an OAuth client of type **Desktop app** and download its JSON file.
-   4. Press **Connect**, pick that file, and sign in with Google in your browser. The app then copies the upload details from your latest video.
+3. **YouTube:** your channel needs at least one video first, because the app copies the tags, category and playlists from your latest upload. Then make your own Google app, once:
+   1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project, then enable **YouTube Data API v3** for it (**APIs & Services → Library**).
+   2. Open **Google Auth Platform** and press **Get started**. Enter an app name, pick your email as the support email, choose **External** as the audience, add a contact email, and accept Google's policy.
+   3. Under **Audience → Test users**, add the Google account that owns or manages your channel.
+   4. Under **Data Access → Add or remove scopes**, add `https://www.googleapis.com/auth/youtube`.
+   5. Under **Clients → Create client**, choose **Desktop app**, then press **Download JSON** in the dialog that follows. Google shows the client secret only at this point, so if you close the dialog without downloading, create another client.
+   6. In the app, press **Connect**, pick the JSON file, and sign in with your test-user account in the browser. Google may warn that it hasn't verified the app; it's your own app, so continue. If the account has several channels, pick the one your beats go to. The app then copies the upload details from your latest video.
 
-   While a Google app is in Testing, sign-ins end after 7 days. Settings shows the end date, and you connect again when it passes.
-4. **Text:** review the artist and the video title and description templates. The defaults are the author's own, so replace them before you publish (see [Status and limitations](#status-and-limitations)).
+   While your Google app is in Testing, each sign-in lasts 7 days. Settings shows the end date, and you press **Connect** again once it passes. Google deletes OAuth clients that go unused for six months, so if Connect says the key file was turned down after a long break, create a new client.
+4. **Text:** fill in your **Producer name**. The description's `{credits}` turns it into `prod. <your name>`, plus any collaborators from the file name, and Run asks for it while the description uses `{credits}`. Then review the artist and the video title and description templates. The artist and description start as the author's own, so replace them before you publish (see [Status and limitations](#status-and-limitations)).
 
 <p align="center">
   <img src="docs/images/settings.png" width="720" alt="The Settings screen: paths, quality, defaults, tags, appearance, YouTube, BeatStars and collaborators">
@@ -256,7 +258,7 @@ This is a personal project, built around one producer's workflow and shared as-i
 
 - **Windows only.** Rendering relies on the Windows registry and FL Studio's Windows command line.
 - **FL Studio versions:** only 21.0.3 has been tested. FL Studio 2025 and later changed the project file format and the export options, so they need code changes. Other versions are untested.
-- **Built-in defaults:** the producer name, artist and YouTube description start with the author's values, and the BeatStars title format is fixed. Settings can change the artist and description. The producer name and title format are in `src/shared/settings.ts` and `src/shared/beatstars.ts`.
+- **Built-in defaults:** the artist and YouTube description start with the author's values, which Settings can change. The BeatStars title format is fixed in `src/shared/beatstars.ts`.
 - **BeatStars pages:** BeatStars has no public upload API, so this step works through its web pages, and a change to those pages can break it.
 - **Less tested:** picking collaborators automatically, uploading without stems, and letting BeatStars tag the preview haven't all been through a real run yet.
 - **Retry** only works while the app stays open. A failed run can't be picked up after a restart.
