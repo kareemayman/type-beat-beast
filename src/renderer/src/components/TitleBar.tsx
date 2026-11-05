@@ -16,6 +16,7 @@ interface TitleBarProps {
   theme: Theme
   onToggleTheme(): void
   lateNight: boolean
+  scheduled: boolean // the beat's video has its publish time
   producerMode: boolean
   producerName: string
 }
@@ -23,7 +24,7 @@ interface TitleBarProps {
 // The app's own title bar. The whole bar drags the window (-webkit-app-region: drag), its buttons opt out,
 // and the right 140 px stay empty for the minimize/maximize/close buttons Windows draws on top.
 export default function TitleBar(props: TitleBarProps) {
-  const { beatName, beatInfo, phase, beatSec, reduceMotion, theme, onToggleTheme, lateNight, producerMode, producerName } = props
+  const { beatName, beatInfo, phase, beatSec, reduceMotion, theme, onToggleTheme, lateNight, scheduled, producerMode, producerName } = props
   const [bouncing, setBouncing] = useState(false)
   const [moonTip, setMoonTip] = useState(false)
   const clicks = useRef<number[]>([])
@@ -81,7 +82,8 @@ export default function TitleBar(props: TitleBarProps) {
 
       <div className={styles.spacer} />
       <div className={styles.actions}>
-        {lateNight && (
+        {/* The moon says the beat will still slap tomorrow, so it waits until one is scheduled. */}
+        {lateNight && scheduled && (
           <div className={styles.moonWrap}>
             <button
               className={styles.moon}

@@ -29,6 +29,7 @@ export type VideoLook = 'blur' | 'bars'
 export interface Settings {
   themePref: 'dark' | 'light' | 'system'
   motion: 'full' | 'reduced'
+  askForTips: boolean // now and then after a finished run, the tip jar asks (lib/tipJar.ts); "Don't ask again" turns it off
   producerName: string // the user, as the description's {credits} names them ("prod. <name>"); empty until filled in
   stems: boolean
   bsFile: 'mp3' | 'wav'
@@ -81,6 +82,7 @@ major = M / maj
 export const DEFAULT_SETTINGS: Settings = {
   themePref: 'dark',
   motion: 'full',
+  askForTips: true,
   producerName: '',
   stems: true,
   bsFile: 'mp3',
@@ -111,6 +113,7 @@ export function cleanSettings(values: unknown, base: Settings = DEFAULT_SETTINGS
   return {
     themePref: oneOf(v.themePref, ['dark', 'light', 'system'], base.themePref),
     motion: oneOf(v.motion, ['full', 'reduced'], base.motion),
+    askForTips: bool(v.askForTips, base.askForTips),
     producerName: typeof v.producerName === 'string' && v.producerName.trim() ? v.producerName.trim() : base.producerName,
     stems: bool(v.stems, base.stems),
     bsFile: oneOf(v.bsFile, ['mp3', 'wav'], base.bsFile),

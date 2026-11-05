@@ -5,6 +5,7 @@
   "private": true,
   "description": "Renders FL Studio beats and gets them onto BeatStars and YouTube.",
   "author": "Kareem Ayman",
+  "license": "GPL-3.0-or-later",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

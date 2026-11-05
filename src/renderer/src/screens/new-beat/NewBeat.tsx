@@ -113,7 +113,7 @@ export default function NewBeat({ beat, setBeat, pipeline, onRun, onNewBeat, onS
         ) : (
           <div className={styles.bottom}>
             <StepLog steps={steps} index={selectedStep} ctx={ctx} stems={beat.stems} />
-            <RunPanel steps={steps} phase={phase} onRun={onRun} onNewBeat={onNewBeat} onRetry={pipeline.retry} onStop={onStop} reduceMotion={reduceMotion} />
+            <RunPanel steps={steps} phase={phase} bpm={beat.bpm} onRun={onRun} onNewBeat={onNewBeat} onRetry={pipeline.retry} onStop={onStop} reduceMotion={reduceMotion} />
           </div>
         )}
       </div>

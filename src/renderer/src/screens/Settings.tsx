@@ -5,9 +5,10 @@ import { DEFAULT_SETTINGS } from '../../../shared/settings'
 import { credits, videoDescription, videoTitle, type VideoValues } from '../../../shared/youtube'
 import Card from '../components/Card'
 import ConfirmButton from '../components/ConfirmButton'
+import TipButton from '../components/TipButton'
 import { Segmented, Switch } from '../components/controls'
 import { videoValues, type Beat } from '../lib/beat'
-import { useMediaQuery } from '../lib/environment'
+import { useMediaQuery, useReducedMotion } from '../lib/environment'
 import { useSettings } from '../lib/settings'
 import { useToast } from '../lib/toasts'
 import { forgetSchedule } from '../lib/youtubeSchedule'
@@ -199,6 +200,7 @@ export default function Settings({ beat }: { beat: Beat }) {
   }
   // Windows' own animation switch wins over "Full" (see useReducedMotion).
   const windowsReducesMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const reduceMotion = useReducedMotion() // for the tip jar's beast
 
   function addTag() {
     const name = tagDraft.trim()
@@ -394,6 +396,27 @@ export default function Settings({ beat }: { beat: Beat }) {
                 ]}
                 onChange={(motion) => update({ motion })}
               />
+            </Row>
+          </Card>
+
+          {/* The tip jar (lib/tipJar.ts), written up as a beat lease. Nothing in the app is locked behind a tip. */}
+          <Card sticker="Tip jar" stickerColor="var(--orange)" className={styles.card}>
+            <Row title="Free Lease · $0" sub="Every feature. No strings, no tag.">
+              <span className={styles.pill} data-tone="green">
+                <CircleCheck size={15} strokeWidth={2.75} />
+                Yours
+              </span>
+            </Row>
+            <Row title="Coffee Lease · 1 coffee" sub="Same app, happier dev." className={styles.tipRow}>
+              <TipButton compact bpm={beat.bpm} reduceMotion={reduceMotion} />
+            </Row>
+            <Row title="Exclusive" sub="It's open source, so everyone gets this one.">
+              <span className={styles.pill} data-tone="muted">
+                Not for sale
+              </span>
+            </Row>
+            <Row title="Ask after a run" sub="Once every step is done. Never mid-run.">
+              <Switch label="Ask after a run" checked={settings.askForTips} onChange={(askForTips) => update({ askForTips })} />
             </Row>
           </Card>
         </div>

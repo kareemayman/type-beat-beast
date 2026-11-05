@@ -11,6 +11,7 @@ describe('cleanSettings', () => {
   it('keeps values of the right shape', () => {
     const saved = {
       themePref: 'system',
+      askForTips: false,
       stems: false,
       bsShowChrome: false,
       wavBits: '32f',
@@ -29,7 +30,7 @@ describe('cleanSettings', () => {
   })
 
   it('drops values of the wrong shape', () => {
-    const saved = { themePref: 'blue', stems: 'yes', bsShowChrome: 1, videoLook: 'blurry', artist: '  ', videoTitle: ' ', videoDescription: 42, mp3Rate: 320, publishTime: '25:00', producerName: '  ', tagNames: 'tag', flPath: 42, outputFolder: null }
+    const saved = { themePref: 'blue', askForTips: 'no', stems: 'yes', bsShowChrome: 1, videoLook: 'blurry', artist: '  ', videoTitle: ' ', videoDescription: 42, mp3Rate: 320, publishTime: '25:00', producerName: '  ', tagNames: 'tag', flPath: 42, outputFolder: null }
     expect(cleanSettings(saved)).toEqual(DEFAULT_SETTINGS)
   })
 

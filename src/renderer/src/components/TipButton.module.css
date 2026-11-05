@@ -1,0 +1,229 @@
+/* A sticker button in the app's blue, with a violet beast peeking up from the bottom. The beast is drawn in em, so the
+   button's font-size sets its size. */
+.button {
+  position: relative;
+  display: block;
+  height: 70px;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 16px 20px 14px 18px / 18px 14px 20px 16px;
+  background: linear-gradient(180deg, #2a5280 0%, #1e3e62 75%);
+  box-shadow: 5px 5px 0 var(--ink);
+  font-size: 10px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 90ms, box-shadow 90ms;
+}
+
+.button:active {
+  box-shadow: 2px 2px 0 var(--ink);
+  transform: translate(3px, 3px);
+}
+
+/* The size for a row in Settings */
+.compact {
+  flex: none;
+  width: 200px;
+  height: 52px;
+  border-width: 2.5px;
+  border-radius: 12px 15px 11px 14px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 8px;
+}
+
+.compact:active {
+  box-shadow: 1px 1px 0 var(--ink);
+  transform: translate(2px, 2px);
+}
+
+.beast {
+  position: absolute;
+  left: 1.2em;
+  bottom: -1em;
+  z-index: 1;
+  width: 6.6em;
+  height: 7.2em;
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Reaching for the button: the beast pops up, opens its mouth and its pupils grow */
+.button:hover .beast,
+.button:focus-visible .beast {
+  transform: translateY(-0.8em);
+}
+
+.button:hover .mouth,
+.button:focus-visible .mouth {
+  transform: scaleY(1.5);
+}
+
+.button:hover .eye b,
+.button:focus-visible .eye b {
+  transform: scale(1.4);
+}
+
+/* With reduced motion, the same changes without the movement in between */
+.still .beast,
+.still .mouth,
+.still .eye b {
+  transition: none;
+}
+
+.bob {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+}
+
+.horn {
+  position: absolute;
+  top: 0.9em;
+  width: 1.8em;
+  height: 1.8em;
+  border: 0.25em solid #000;
+  border-radius: 0.3em;
+  background: var(--yellow);
+  transform: rotate(45deg);
+}
+
+.horn.left {
+  left: 0.8em;
+}
+
+.horn.right {
+  right: 0.8em;
+}
+
+.head {
+  position: absolute;
+  left: 0;
+  top: 1.3em;
+  width: 6.6em;
+  height: 6.5em;
+  border: 0.3em solid #000;
+  border-radius: 47% 53% 42% 46% / 55% 57% 43% 45%;
+  background: var(--violet);
+}
+
+.eye {
+  position: absolute;
+  top: 1em;
+  width: 2.2em;
+  height: 2.2em;
+  border: 0.25em solid #000;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.eye.left {
+  left: 0.8em;
+}
+
+.eye.right {
+  left: 2.9em;
+}
+
+/* The pupils, looking toward the words */
+.eye b {
+  position: absolute;
+  left: 0.6em;
+  top: 0.4em;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: #000;
+  transition: transform 200ms;
+}
+
+.mouth {
+  position: absolute;
+  left: 1.5em;
+  top: 3.1em;
+  width: 3em;
+  height: 1.7em;
+  overflow: hidden;
+  border: 0.25em solid #000;
+  border-radius: 0.4em 0.4em 1.4em 1.4em;
+  background: var(--navy);
+  transform-origin: 50% 0;
+  transition: transform 200ms;
+}
+
+/* The tongue */
+.mouth b {
+  position: absolute;
+  left: 0.5em;
+  bottom: -0.5em;
+  width: 1.3em;
+  height: 1em;
+  border-radius: 50%;
+  background: var(--rose);
+}
+
+.drool {
+  position: absolute;
+  left: 3.4em;
+  top: 5.4em;
+  width: 1em;
+  height: 1em;
+  border: 0.15em solid #000;
+  border-radius: 0 50% 50% 50%;
+  background: #7dd3fc;
+  opacity: 0;
+}
+
+/* Fed: two hearts float up beside the beast */
+.hearts {
+  position: absolute;
+  left: 6.6em;
+  top: 2.4em;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3em;
+  color: var(--rose);
+}
+
+.hearts i {
+  font: 900 1.5em/1 var(--font-ui);
+}
+
+.hearts i + i {
+  margin-top: -0.6em;
+}
+
+.label {
+  position: absolute;
+  left: 84px;
+  right: 10px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+.main {
+  color: #ffffff;
+  font: 700 21px/1 var(--font-display);
+}
+
+/* "it runs on coffee" */
+.sub {
+  color: #7dd3fc;
+  font: 700 17px/1 var(--font-hand);
+}
+
+.compact .label {
+  left: 68px;
+  right: 8px;
+  gap: 1px;
+}
+
+.compact .main {
+  font-size: 17px;
+}
+
+.compact .sub {
+  font-size: 14px;
+}

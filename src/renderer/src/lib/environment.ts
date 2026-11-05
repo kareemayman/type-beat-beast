@@ -51,7 +51,7 @@ const isLateNight = () => {
   return hour >= 3 && hour < 6
 }
 
-// Between 3 and 6 AM a sleepy moon shows up in the title bar.
+// Between 3 and 6 AM, once a beat is scheduled, a sleepy moon shows up in the title bar.
 export function useLateNight(): boolean {
   const [late, setLate] = useState(isLateNight)
   useEffect(() => {

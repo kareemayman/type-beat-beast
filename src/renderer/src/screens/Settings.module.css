@@ -55,6 +55,11 @@
   min-height: 92px;
 }
 
+/* The tip jar's button is taller than the other controls */
+.tipRow {
+  padding-block: 10px;
+}
+
 .rowText {
   flex: 1;
   min-width: 0;
@@ -137,6 +142,11 @@
 .path + .path {
   padding: 12px 0 0;
   border-top: 2px dashed var(--track);
+}
+
+/* One with another below it keeps its room above the dashed line */
+.path:has(+ .path) {
+  padding-bottom: 12px;
 }
 
 .pathHint {

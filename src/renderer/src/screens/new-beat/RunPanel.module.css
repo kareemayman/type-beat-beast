@@ -149,3 +149,20 @@
   text-align: center;
   transform: rotate(-2deg);
 }
+
+/* "Don't ask again", tucked under the tip ask's hint */
+.never {
+  align-self: center;
+  margin-top: -10px;
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.never:hover {
+  color: var(--text);
+}

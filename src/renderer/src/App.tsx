@@ -18,6 +18,7 @@ import Settings from './screens/Settings'
 import styles from './App.module.css'
 
 const BEATSTARS = STEPS.findIndex((step) => step.id === 'bs')
+const SCHEDULE = STEPS.findIndex((step) => step.id === 'yts')
 
 // What BeatStars will need, checked before Run: its step comes after the renders, minutes in. Null when all's there.
 function beatStarsProblem(beat: Beat): string | null {
@@ -197,6 +198,7 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => update({ themePref: theme === 'dark' ? 'light' : 'dark' })}
         lateNight={lateNight}
+        scheduled={Boolean(pipeline.steps[SCHEDULE].publishAt)}
         producerMode={producerMode}
         producerName={settings.producerName}
       />

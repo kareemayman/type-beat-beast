@@ -50,6 +50,9 @@ Type Beat Beast runs that whole chain. Drop in an `.flp` and a cover image, chec
 - Keeps the published link for the YouTube description.
 - The Chrome window can stay visible or work out of sight.
 
+> [!NOTE]
+> **BeatStars and bots:** BeatStars' [terms of service](https://www.beatstars.com/terms-of-service) say no bots, and it isn't clear whether a tool like this counts as one. Type Beat Beast is only meant to take the repetitive work out of uploading: it fills in the same form you would, at a typing pace, in your own logged-in account, and nothing goes live until you review the draft and press **Publish on BeatStars** yourself. Still, use it at your own risk.
+
 <p align="center">
   <img src="docs/images/review.png" alt="The BeatStars review card: title, BPM, key and collaborator each marked as matched, the attached files, and a Publish on BeatStars button">
 </p>
@@ -83,6 +86,7 @@ Type Beat Beast runs that whole chain. Drop in an `.flp` and a cover image, chec
 - Dark, light and system themes, with a reduced-motion setting.
 - A small Notes window for naming rules or anything else, kept next to FL while you name a project.
 - Four mascots that hop at the beat's BPM, plus a few easter eggs.
+- A tip jar under **Settings → Tip jar**. After each run, a hungry beast asks too, until you press **Don't ask again**.
 - A one-click Windows installer that needs no admin rights.
 
 <table>
@@ -263,10 +267,16 @@ This is a personal project, built around one producer's workflow and shared as-i
 - **Less tested:** picking collaborators automatically, uploading without stems, and letting BeatStars tag the preview haven't all been through a real run yet.
 - **Retry** only works while the app stays open. A failed run can't be picked up after a restart.
 
+## Support
+
+Type Beat Beast is free, with every feature included. If it saves you time, you can [buy the author a coffee on Ko-fi](https://ko-fi.com/kareemayman).
+
 ## Disclaimer
 
 Type Beat Beast is an independent project, not affiliated with or endorsed by Image-Line, BeatStars, Google or YouTube. Their names and products are trademarks of their respective owners.
 
 ## License
 
-No open-source license has been chosen, so all rights are reserved. Third-party components keep their own licenses, including FFmpeg (GPL-3.0-or-later), which the installer includes through `ffmpeg-static`.
+Type Beat Beast is free software, released under the [GNU General Public License v3.0](LICENSE) or any later version. You can use, change and share it, and even sell copies, as long as what you share stays under the same license, with its source code.
+
+Third-party components keep their own licenses. That includes FFmpeg (GPL-3.0-or-later), which the installer ships through `ffmpeg-static`: a 6.1.1 build from gyan.dev, made from [this FFmpeg source](https://github.com/FFmpeg/FFmpeg/commit/e38092ef93).
